@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: commercecore-ecommerce-oms
+    env: node
+    plan: free
+    rootDir: ecommerce-oms
+    buildCommand: cd frontend && npm install && npm run build && cd ../backend && npm install
+    startCommand: cd backend && npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5000
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: ENABLE_MEMORY_DB_FALLBACK
+        value: true
+      # Set your MongoDB Atlas URI in the Render dashboard for persistent cloud storage:
+      # - key: MONGODB_URI
+      #   sync: false
