@@ -95,13 +95,13 @@ export function AdminCategoriesPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#0f1f3d] tracking-tight">Categories</h1>
+          <h1 className="text-2xl font-extrabold text-[#09090b] tracking-tight">Categories</h1>
           <p className="text-sm text-slate-500">Organize your catalog into clear storefront departments.</p>
         </div>
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#1e3a8a] hover:bg-[#172e59] text-white text-sm font-semibold transition cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#18181b] hover:bg-[#27272a] text-white text-sm font-semibold transition cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           Add Category
@@ -118,12 +118,12 @@ export function AdminCategoriesPage() {
             <div key={cat._id} className="bg-white rounded-xl border border-slate-200 p-5 flex flex-col justify-between hover:border-slate-300 transition">
               <div>
                 <div className="flex items-start justify-between gap-2 mb-3">
-                  <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#1e3a8a] flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-xl bg-blue-50 text-[#18181b] flex items-center justify-center">
                     <Tags className="w-5 h-5" />
                   </div>
                   <StatusBadge status={cat.isActive ? 'Active' : 'Inactive'} />
                 </div>
-                <h2 className="text-base font-bold text-[#0f1f3d]">{cat.name}</h2>
+                <h2 className="text-base font-bold text-[#09090b]">{cat.name}</h2>
                 <p className="text-xs text-slate-500 mt-1 min-h-[32px]">
                   {cat.description || 'No description provided.'}
                 </p>
@@ -131,15 +131,15 @@ export function AdminCategoriesPage() {
 
               <div className="mt-4 pt-4 border-t border-slate-100 flex items-center justify-between">
                 <div className="text-xs text-slate-500">
-                  <span className="font-bold text-[#0f1f3d]">{cat.productCount}</span> products &bull;{' '}
-                  <span className="font-bold text-[#0f1f3d]">{cat.totalStock}</span> units
+                  <span className="font-bold text-[#09090b]">{cat.productCount}</span> products &bull;{' '}
+                  <span className="font-bold text-[#09090b]">{cat.totalStock}</span> units
                 </div>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => openEdit(cat)}
                     aria-label={`Edit ${cat.name}`}
-                    className="p-1.5 rounded-lg text-slate-500 hover:bg-blue-50 hover:text-[#1e3a8a] cursor-pointer"
+                    className="p-1.5 rounded-lg text-slate-500 hover:bg-blue-50 hover:text-[#18181b] cursor-pointer"
                   >
                     <Pencil className="w-4 h-4" />
                   </button>
@@ -208,7 +208,7 @@ export function AdminCategoriesPage() {
             <button
               type="submit"
               disabled={saving}
-              className="px-4 py-2 rounded-lg bg-[#1e3a8a] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+              className="px-4 py-2 rounded-lg bg-[#18181b] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
             >
               {saving ? 'Saving...' : editing ? 'Save' : 'Create'}
             </button>

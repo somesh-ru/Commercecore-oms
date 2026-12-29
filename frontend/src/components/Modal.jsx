@@ -76,16 +76,16 @@ export function Modal({
         <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[88vh]">
           <div className="flex items-start justify-between gap-4 px-6 py-4 border-b border-slate-200 bg-slate-50/70">
             <div className="min-w-0">
-              <h1 id={titleId} className="text-lg font-bold text-[#0f1f3d] leading-tight">
+              <h2 id={titleId} className="text-lg font-bold text-zinc-950 leading-tight">
                 {title}
-              </h1>
-              {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+              </h2>
+              {subtitle && <p className="text-xs text-zinc-500 mt-0.5">{subtitle}</p>}
             </div>
             <button
               type="button"
               onClick={() => dialogRef.current?.close()}
               aria-label="Close dialog"
-              className="p-1.5 rounded-lg text-slate-500 hover:text-[#0f1f3d] hover:bg-slate-200/70 transition cursor-pointer shrink-0"
+              className="p-1.5 rounded-lg text-slate-500 hover:text-[#09090b] hover:bg-slate-200/70 transition cursor-pointer shrink-0"
             >
               <X className="w-5 h-5" />
             </button>

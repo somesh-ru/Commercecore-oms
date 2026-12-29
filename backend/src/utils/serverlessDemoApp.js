@@ -3,12 +3,68 @@ const cors = require('cors');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
+const { STORE_DEFAULTS, calculateOrderTotals, getPublicStoreConfig, getJwtSecret } = require('../config/storeConfig');
+const { securityHeaders, sanitizeInput, createRateLimiter } = require('../middleware/security');
+const { getPaymentProviderMode, sanitizePaymentDetails } = require('./paymentProvider');
+const { buildAdminSnapshot, runAdminCopilot, runCustomerAssistant } = require('./aiEngine');
+const { computeForecast, computeFraudScores, computeRecommendations } = require('./intelligenceEngine');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'commercecore_vercel_demo_secret_2026';
+const JWT_SECRET = getJwtSecret({ allowDemoFallback: true });
 const ORDER_STATUSES = ['Pending', 'Confirmed', 'Processing', 'Shipped', 'Delivered', 'Cancelled'];
+const DEMO_CART_COOKIE = 'cc_demo_cart';
+const FREE_SHIPPING_THRESHOLD = STORE_DEFAULTS.freeShippingThreshold;
+const SHIPPING_FEE = STORE_DEFAULTS.shippingFee;
+const GST_RATE = STORE_DEFAULTS.gstRate;
 
 function oid() {
   return crypto.randomBytes(12).toString('hex');
+}
+
+// Deterministic 24-hex ObjectId-compatible IDs so all Vercel serverless instances
+// and cold starts agree on the exact same user, category, product, and order IDs.
+function stableId(seed) {
+  return crypto.createHash('sha256').update(String(seed)).digest('hex').slice(0, 24);
+}
+
+function parseCookies(header) {
+  const out = {};
+  if (!header) return out;
+  for (const part of String(header).split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    out[k] = v;
+  }
+  return out;
+}
+
+function readDemoCartCookie(req, userId) {
+  try {
+    const raw = parseCookies(req.headers.cookie)[DEMO_CART_COOKIE];
+    if (!raw) return null;
+    const parsed = JSON.parse(decodeURIComponent(raw));
+    if (!parsed || parsed.u !== userId || !Array.isArray(parsed.i)) return null;
+    return parsed.i
+      .filter((entry) => Array.isArray(entry) && typeof entry[0] === 'string' && Number.isInteger(entry[1]) && entry[1] >= 1)
+      .map(([product, quantity]) => ({ product, quantity }));
+  } catch {
+    return null;
+  }
+}
+
+function writeDemoCartCookie(res, userId, items) {
+  const payload = encodeURIComponent(
+    JSON.stringify({
+      u: userId,
+      i: items.map((it) => [it.product, it.quantity]),
+    })
+  );
+  const maxAge = items.length ? 60 * 60 * 24 * 7 : 0;
+  res.setHeader(
+    'Set-Cookie',
+    `${DEMO_CART_COOKIE}=${items.length ? payload : ''}; Path=/; SameSite=Lax; Max-Age=${maxAge}`
+  );
 }
 
 function slugify(str) {
@@ -40,9 +96,17 @@ function sanitizeUser(u) {
 }
 
 function signToken(u) {
-  return jwt.sign({ id: u._id, role: u.role, email: u.email }, JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRES_IN || '7d',
-  });
+  return jwt.sign(
+    {
+      id: u._id,
+      role: u.role,
+      email: u.email,
+      name: u.name,
+      phone: u.phone || '',
+    },
+    JWT_SECRET,
+    { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+  );
 }
 
 function createInitialState() {
@@ -52,58 +116,58 @@ function createInitialState() {
   const day = 1000 * 60 * 60 * 24;
 
   const admin = {
-    _id: oid(),
-    name: 'Sarah Mitchell',
+    _id: stableId('user:admin@commercecore.com'),
+    name: 'Meera Nair',
     email: 'admin@commercecore.com',
     passwordHash: adminHash,
     role: 'admin',
-    phone: '+1 (555) 201-4400',
-    address: { street: '450 Commerce Plaza, Suite 900', city: 'Seattle', state: 'WA', postalCode: '98101', country: 'United States' },
+    phone: '+91 98201 44000',
+    address: { street: '450 MG Road, Indiranagar', city: 'Bengaluru', state: 'Karnataka', postalCode: '560038', country: 'India' },
     isActive: true,
     createdAt: new Date(now - 180 * day).toISOString(),
   };
 
   const c1 = {
-    _id: oid(),
+    _id: stableId('user:priya@example.com'),
     name: 'Priya Sharma',
     email: 'priya@example.com',
     passwordHash: custHash,
     role: 'customer',
-    phone: '+1 (555) 392-8812',
-    address: { street: '742 Evergreen Terrace', city: 'Austin', state: 'TX', postalCode: '78701', country: 'United States' },
+    phone: '+91 98450 39288',
+    address: { street: '12 Park Street, Banjara Hills', city: 'Hyderabad', state: 'Telangana', postalCode: '500034', country: 'India' },
     isActive: true,
     createdAt: new Date(now - 175 * day).toISOString(),
   };
   const c2 = {
-    _id: oid(),
+    _id: stableId('user:rahul@example.com'),
     name: 'Rahul Verma',
     email: 'rahul@example.com',
     passwordHash: custHash,
     role: 'customer',
-    phone: '+1 (555) 614-2930',
-    address: { street: '188 Market Street, Apt 4B', city: 'San Francisco', state: 'CA', postalCode: '94105', country: 'United States' },
+    phone: '+91 98112 61429',
+    address: { street: '18B Connaught Place', city: 'New Delhi', state: 'Delhi', postalCode: '110001', country: 'India' },
     isActive: true,
     createdAt: new Date(now - 150 * day).toISOString(),
   };
   const c3 = {
-    _id: oid(),
+    _id: stableId('user:ananya@example.com'),
     name: 'Ananya Patel',
     email: 'ananya@example.com',
     passwordHash: custHash,
     role: 'customer',
-    phone: '+1 (555) 845-1029',
-    address: { street: '920 Peachtree St NE', city: 'Atlanta', state: 'GA', postalCode: '30309', country: 'United States' },
+    phone: '+91 98250 84510',
+    address: { street: '92 CG Road, Navrangpura', city: 'Ahmedabad', state: 'Gujarat', postalCode: '380009', country: 'India' },
     isActive: true,
     createdAt: new Date(now - 120 * day).toISOString(),
   };
   const c4 = {
-    _id: oid(),
-    name: 'Daniel Brooks',
-    email: 'daniel@example.com',
+    _id: stableId('user:arjun@example.com'),
+    name: 'Arjun Menon',
+    email: 'arjun@example.com',
     passwordHash: custHash,
     role: 'customer',
-    phone: '+1 (555) 472-9910',
-    address: { street: '310 Michigan Ave', city: 'Chicago', state: 'IL', postalCode: '60604', country: 'United States' },
+    phone: '+91 98950 47299',
+    address: { street: '310 Bandra West, Linking Road', city: 'Mumbai', state: 'Maharashtra', postalCode: '400050', country: 'India' },
     isActive: true,
     createdAt: new Date(now - 95 * day).toISOString(),
   };
@@ -116,30 +180,42 @@ function createInitialState() {
     { name: 'Home & Kitchen', description: 'Smart appliances, cookware, lighting, and modern living essentials.', icon: 'Home' },
     { name: 'Fashion & Apparel', description: 'Minimalist outerwear, bags, shoes, and timeless daily accessories.', icon: 'Shirt' },
     { name: 'Fitness & Outdoors', description: 'Training equipment, hydration bottles, recovery gear, and travel packs.', icon: 'Dumbbell' },
-  ].map((c) => ({ _id: oid(), ...c, slug: slugify(c.name), isActive: true, createdAt: new Date(now - 180 * day).toISOString() }));
+    { name: 'Smartphones & Mobiles', description: '5G smartphones, flagship cameras, long-battery phones, and mobile accessories.', icon: 'Smartphone' },
+  ].map((c) => {
+    const slug = slugify(c.name);
+    return { _id: stableId(`cat:${slug}`), ...c, slug, isActive: true, createdAt: new Date(now - 180 * day).toISOString() };
+  });
 
   const catIdByName = Object.fromEntries(categories.map((c) => [c.name, c._id]));
 
   const rawProducts = [
-    { name: 'AeroSound Pro Wireless Headphones', sku: 'EL-1001', cat: 'Electronics', brand: 'AeroSound', price: 199.99, compareAtPrice: 249.99, costPrice: 112, stock: 42, lowStockThreshold: 10, soldCount: 128, rating: 4.8, description: 'Active noise-canceling over-ear headphones with 40-hour battery life, multipoint Bluetooth 5.3 connectivity, spatial audio tuning, and plush memory foam ear cushions.', imageUrl: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80', tags: ['wireless', 'audio', 'bestseller'] },
-    { name: 'PulseTrack Series 5 Smartwatch', sku: 'EL-1002', cat: 'Electronics', brand: 'PulseTrack', price: 279.0, compareAtPrice: 329.0, costPrice: 158, stock: 6, lowStockThreshold: 10, soldCount: 94, rating: 4.7, description: 'AMOLED health and productivity smartwatch with built-in GPS, continuous heart-rate monitoring, sleep insights, 5ATM water resistance, and 7-day battery performance.', imageUrl: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80', tags: ['smartwatch', 'gps'] },
-    { name: 'UltraView 27" 4K IPS Monitor', sku: 'EL-1003', cat: 'Electronics', brand: 'UltraView', price: 429.0, compareAtPrice: 499.0, costPrice: 265, stock: 19, lowStockThreshold: 6, soldCount: 62, rating: 4.9, description: 'Factory-calibrated 27-inch 4K UHD monitor with 99% sRGB coverage, USB-C 65W power delivery, ergonomic tilt-swivel stand, and ultra-thin bezel design.', imageUrl: 'https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?auto=format&fit=crop&w=800&q=80', tags: ['monitor', '4k'] },
-    { name: 'TactileKey 75% Mechanical Keyboard', sku: 'WO-2001', cat: 'Workspace & Office', brand: 'KeyCraft', price: 139.0, compareAtPrice: 169.0, costPrice: 68, stock: 8, lowStockThreshold: 12, soldCount: 112, rating: 4.8, description: 'Hot-swappable wireless mechanical keyboard with CNC aluminum frame, PBT keycaps, gasket mount dampening, and seamless switching across three devices.', imageUrl: 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=800&q=80', tags: ['keyboard', 'workspace'] },
-    { name: 'ErgoLift Mesh Office Chair', sku: 'WO-2002', cat: 'Workspace & Office', brand: 'ErgoLift', price: 349.0, compareAtPrice: 420.0, costPrice: 205, stock: 14, lowStockThreshold: 5, soldCount: 48, rating: 4.6, description: 'Breathable full-mesh executive task chair with dynamic lumbar support, 4D adjustable armrests, synchronous tilt lock, and heavy-duty silent casters.', imageUrl: 'https://images.unsplash.com/photo-1580480055273-228ff5388ef8?auto=format&fit=crop&w=800&q=80', tags: ['chair', 'ergonomic'] },
-    { name: 'LumenDesk Architect LED Lamp', sku: 'WO-2003', cat: 'Workspace & Office', brand: 'LumenDesk', price: 74.5, compareAtPrice: 89.0, costPrice: 34, stock: 54, lowStockThreshold: 10, soldCount: 83, rating: 4.5, description: 'Stepless dimming and color temperature control desk lamp featuring anti-glare optics, brushed aluminum articulated arm, and integrated memory settings.', imageUrl: 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=800&q=80', tags: ['lighting', 'desk'] },
-    { name: 'BaristaFlow Espresso Maker', sku: 'HK-3001', cat: 'Home & Kitchen', brand: 'BaristaFlow', price: 299.0, compareAtPrice: 369.0, costPrice: 175, stock: 5, lowStockThreshold: 8, soldCount: 76, rating: 4.8, description: '15-bar compact stainless steel espresso machine with PID thermal precision, commercial steam wand for microfoam, and rapid 30-second heat-up.', imageUrl: 'https://images.unsplash.com/photo-1517668808822-9ebb02f2a0e6?auto=format&fit=crop&w=800&q=80', tags: ['coffee', 'espresso'] },
-    { name: 'PureAir HEPA Smart Purifier', sku: 'HK-3002', cat: 'Home & Kitchen', brand: 'PureAir', price: 169.0, compareAtPrice: 199.0, costPrice: 92, stock: 27, lowStockThreshold: 8, soldCount: 55, rating: 4.7, description: 'True HEPA H13 air purifier covering up to 500 sq ft with real-time air quality sensor, whisper-quiet night mode, and activated carbon odor filtration.', imageUrl: 'https://images.unsplash.com/photo-1585771724684-38269d6639fd?auto=format&fit=crop&w=800&q=80', tags: ['air', 'hepa'] },
-    { name: 'NordicCast Dutch Oven 5.5Qt', sku: 'HK-3003', cat: 'Home & Kitchen', brand: 'NordicCast', price: 124.0, compareAtPrice: 149.0, costPrice: 61, stock: 0, lowStockThreshold: 6, soldCount: 91, rating: 4.9, description: 'Heavy-gauge enameled cast iron Dutch oven engineered for even heat retention, oven safe up to 500°F, and self-basting lid condensation ridges.', imageUrl: 'https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=800&q=80', tags: ['cookware', 'kitchen'] },
-    { name: 'CommuterPro Weatherproof Backpack', sku: 'FA-4001', cat: 'Fashion & Apparel', brand: 'NorthPack', price: 109.0, compareAtPrice: 129.0, costPrice: 49, stock: 36, lowStockThreshold: 10, soldCount: 142, rating: 4.8, description: 'Minimalist 22L daily laptop backpack crafted from recycled water-resistant ballistic nylon with padded 16" laptop vault and luggage pass-through.', imageUrl: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=800&q=80', tags: ['bag', 'backpack'] },
-    { name: 'StrideLite Knit Running Sneakers', sku: 'FA-4002', cat: 'Fashion & Apparel', brand: 'StrideLite', price: 119.5, compareAtPrice: 145.0, costPrice: 55, stock: 7, lowStockThreshold: 10, soldCount: 108, rating: 4.6, description: 'Ultra-responsive everyday trainers with engineered breathable mesh upper, dual-density cushioning midsole, and high-traction rubber outsole.', imageUrl: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=80', tags: ['shoes', 'running'] },
-    { name: 'Classic Aviator Polarized Sunglasses', sku: 'FA-4003', cat: 'Fashion & Apparel', brand: 'VeroLens', price: 89.0, compareAtPrice: 115.0, costPrice: 32, stock: 48, lowStockThreshold: 10, soldCount: 67, rating: 4.5, description: 'Titanium-frame polarized sunglasses providing full UV400 protection, scratch-resistant oleophobic lenses, and spring-hinged all-day comfort.', imageUrl: 'https://images.unsplash.com/photo-1572635196237-14b3f281503f?auto=format&fit=crop&w=800&q=80', tags: ['eyewear', 'polarized'] },
-    { name: 'HydroSteel Insulated Flask 32oz', sku: 'FO-5001', cat: 'Fitness & Outdoors', brand: 'HydroSteel', price: 38.0, compareAtPrice: 45.0, costPrice: 14, stock: 92, lowStockThreshold: 15, soldCount: 215, rating: 4.9, description: 'Double-wall vacuum-insulated 18/8 stainless steel water bottle keeping drinks ice-cold for 24 hours or piping hot for 12 hours. Leak-proof spout cap.', imageUrl: 'https://images.unsplash.com/photo-1602143407151-7111542de6e8?auto=format&fit=crop&w=800&q=80', tags: ['hydration', 'bottle'] },
-    { name: 'CoreFlex Adjustable Kettlebell', sku: 'FO-5002', cat: 'Fitness & Outdoors', brand: 'CoreFlex', price: 154.0, compareAtPrice: 185.0, costPrice: 81, stock: 4, lowStockThreshold: 8, soldCount: 39, rating: 4.7, description: 'Space-saving dial-adjustable kettlebell replacing 6 weights (8 to 40 lbs) with a quick-lock steel core and powder-coated ergonomic grip handle.', imageUrl: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=800&q=80', tags: ['fitness', 'weights'] },
-    { name: 'StudioAlign Cork Yoga Mat', sku: 'FO-5003', cat: 'Fitness & Outdoors', brand: 'StudioAlign', price: 68.0, compareAtPrice: 79.0, costPrice: 28, stock: 31, lowStockThreshold: 10, soldCount: 71, rating: 4.8, description: 'Antimicrobial natural cork surface bonded to high-density recycled TPE cushioning with laser-etched alignment lines for stable, slip-free practice.', imageUrl: 'https://images.unsplash.com/photo-1601925260368-ae2f83cf8b7f?auto=format&fit=crop&w=800&q=80', tags: ['yoga', 'wellness'] },
+    { name: 'AeroSound Pro Wireless Headphones', sku: 'EL-1001', cat: 'Electronics', brand: 'AeroSound', price: 16499, compareAtPrice: 20999, costPrice: 9200, stock: 42, lowStockThreshold: 10, soldCount: 128, rating: 4.8, description: 'Active noise-canceling over-ear headphones with 40-hour battery life, multipoint Bluetooth 5.3 connectivity, spatial audio tuning, and plush memory foam ear cushions.', imageUrl: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=800&q=80', tags: ['wireless', 'audio', 'bestseller'] },
+    { name: 'PulseTrack Series 5 Smartwatch', sku: 'EL-1002', cat: 'Electronics', brand: 'PulseTrack', price: 22999, compareAtPrice: 26999, costPrice: 12900, stock: 6, lowStockThreshold: 10, soldCount: 94, rating: 4.7, description: 'AMOLED health and productivity smartwatch with built-in GPS, continuous heart-rate monitoring, sleep insights, 5ATM water resistance, and 7-day battery performance.', imageUrl: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80', tags: ['smartwatch', 'gps'] },
+    { name: 'UltraView 27" 4K IPS Monitor', sku: 'EL-1003', cat: 'Electronics', brand: 'UltraView', price: 34999, compareAtPrice: 41999, costPrice: 21500, stock: 19, lowStockThreshold: 6, soldCount: 62, rating: 4.9, description: 'Factory-calibrated 27-inch 4K UHD monitor with 99% sRGB coverage, USB-C 65W power delivery, ergonomic tilt-swivel stand, and ultra-thin bezel design.', imageUrl: 'https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?auto=format&fit=crop&w=800&q=80', tags: ['monitor', '4k'] },
+    { name: 'TactileKey 75% Mechanical Keyboard', sku: 'WO-2001', cat: 'Workspace & Office', brand: 'KeyCraft', price: 11499, compareAtPrice: 13999, costPrice: 5600, stock: 8, lowStockThreshold: 12, soldCount: 112, rating: 4.8, description: 'Hot-swappable wireless mechanical keyboard with CNC aluminum frame, PBT keycaps, gasket mount dampening, and seamless switching across three devices.', imageUrl: 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=800&q=80', tags: ['keyboard', 'workspace'] },
+    { name: 'ErgoLift Mesh Office Chair', sku: 'WO-2002', cat: 'Workspace & Office', brand: 'ErgoLift', price: 28999, compareAtPrice: 34999, costPrice: 16900, stock: 14, lowStockThreshold: 5, soldCount: 48, rating: 4.6, description: 'Breathable full-mesh executive task chair with dynamic lumbar support, 4D adjustable armrests, synchronous tilt lock, and heavy-duty silent casters.', imageUrl: 'https://images.unsplash.com/photo-1580480055273-228ff5388ef8?auto=format&fit=crop&w=800&q=80', tags: ['chair', 'ergonomic'] },
+    { name: 'LumenDesk Architect LED Lamp', sku: 'WO-2003', cat: 'Workspace & Office', brand: 'LumenDesk', price: 5999, compareAtPrice: 7499, costPrice: 2800, stock: 54, lowStockThreshold: 10, soldCount: 83, rating: 4.5, description: 'Stepless dimming and color temperature control desk lamp featuring anti-glare optics, brushed aluminum articulated arm, and integrated memory settings.', imageUrl: 'https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=800&q=80', tags: ['lighting', 'desk'] },
+    { name: 'BaristaFlow Espresso Maker', sku: 'HK-3001', cat: 'Home & Kitchen', brand: 'BaristaFlow', price: 24999, compareAtPrice: 29999, costPrice: 14500, stock: 5, lowStockThreshold: 8, soldCount: 76, rating: 4.8, description: '15-bar compact stainless steel espresso machine with PID thermal precision, commercial steam wand for microfoam, and rapid 30-second heat-up.', imageUrl: 'https://images.unsplash.com/photo-1517668808822-9ebb02f2a0e6?auto=format&fit=crop&w=800&q=80', tags: ['coffee', 'espresso'] },
+    { name: 'PureAir HEPA Smart Purifier', sku: 'HK-3002', cat: 'Home & Kitchen', brand: 'PureAir', price: 13999, compareAtPrice: 16999, costPrice: 7600, stock: 27, lowStockThreshold: 8, soldCount: 55, rating: 4.7, description: 'True HEPA H13 air purifier covering up to 500 sq ft with real-time air quality sensor, whisper-quiet night mode, and activated carbon odor filtration.', imageUrl: 'https://images.unsplash.com/photo-1585771724684-38269d6639fd?auto=format&fit=crop&w=800&q=80', tags: ['air', 'hepa'] },
+    { name: 'NordicCast Dutch Oven 5.5L', sku: 'HK-3003', cat: 'Home & Kitchen', brand: 'NordicCast', price: 9999, compareAtPrice: 12499, costPrice: 4900, stock: 0, lowStockThreshold: 6, soldCount: 91, rating: 4.9, description: 'Heavy-gauge enameled cast iron Dutch oven engineered for even heat retention, oven safe up to 260°C, and self-basting lid condensation ridges.', imageUrl: 'https://images.unsplash.com/photo-1556910103-1c02745aae4d?auto=format&fit=crop&w=800&q=80', tags: ['cookware', 'kitchen'] },
+    { name: 'CommuterPro Weatherproof Backpack', sku: 'FA-4001', cat: 'Fashion & Apparel', brand: 'NorthPack', price: 8999, compareAtPrice: 10999, costPrice: 4000, stock: 36, lowStockThreshold: 10, soldCount: 142, rating: 4.8, description: 'Minimalist 22L daily laptop backpack crafted from recycled water-resistant ballistic nylon with padded 16" laptop vault and luggage pass-through.', imageUrl: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=800&q=80', tags: ['bag', 'backpack'] },
+    { name: 'StrideLite Knit Running Sneakers', sku: 'FA-4002', cat: 'Fashion & Apparel', brand: 'StrideLite', price: 9499, compareAtPrice: 11999, costPrice: 4400, stock: 7, lowStockThreshold: 10, soldCount: 108, rating: 4.6, description: 'Ultra-responsive everyday trainers with engineered breathable mesh upper, dual-density cushioning midsole, and high-traction rubber outsole.', imageUrl: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=80', tags: ['shoes', 'running'] },
+    { name: 'Classic Aviator Polarized Sunglasses', sku: 'FA-4003', cat: 'Fashion & Apparel', brand: 'VeroLens', price: 6999, compareAtPrice: 8999, costPrice: 2600, stock: 48, lowStockThreshold: 10, soldCount: 67, rating: 4.5, description: 'Titanium-frame polarized sunglasses providing full UV400 protection, scratch-resistant oleophobic lenses, and spring-hinged all-day comfort.', imageUrl: 'https://images.unsplash.com/photo-1572635196237-14b3f281503f?auto=format&fit=crop&w=800&q=80', tags: ['eyewear', 'polarized'] },
+    { name: 'HydroSteel Insulated Flask 950ml', sku: 'FO-5001', cat: 'Fitness & Outdoors', brand: 'HydroSteel', price: 2999, compareAtPrice: 3699, costPrice: 1150, stock: 92, lowStockThreshold: 15, soldCount: 215, rating: 4.9, description: 'Double-wall vacuum-insulated 18/8 stainless steel water bottle keeping drinks ice-cold for 24 hours or piping hot for 12 hours. Leak-proof spout cap.', imageUrl: 'https://images.unsplash.com/photo-1602143407151-7111542de6e8?auto=format&fit=crop&w=800&q=80', tags: ['hydration', 'bottle'] },
+    { name: 'CoreFlex Adjustable Kettlebell', sku: 'FO-5002', cat: 'Fitness & Outdoors', brand: 'CoreFlex', price: 12499, compareAtPrice: 14999, costPrice: 6600, stock: 4, lowStockThreshold: 8, soldCount: 39, rating: 4.7, description: 'Space-saving dial-adjustable kettlebell replacing 6 weights (3.5 to 18 kg) with a quick-lock steel core and powder-coated ergonomic grip handle.', imageUrl: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?auto=format&fit=crop&w=800&q=80', tags: ['fitness', 'weights'] },
+    { name: 'StudioAlign Cork Yoga Mat', sku: 'FO-5003', cat: 'Fitness & Outdoors', brand: 'StudioAlign', price: 5499, compareAtPrice: 6499, costPrice: 2200, stock: 31, lowStockThreshold: 10, soldCount: 71, rating: 4.8, description: 'Antimicrobial natural cork surface bonded to high-density recycled TPE cushioning with laser-etched alignment lines for stable, slip-free practice.', imageUrl: 'https://images.unsplash.com/photo-1601925260368-ae2f83cf8b7f?auto=format&fit=crop&w=800&q=80', tags: ['yoga', 'wellness'] },
+    { name: 'AuraFlow Floral Cotton Midi Dress', sku: 'FA-4004', cat: 'Fashion & Apparel', brand: 'AuraFlow', price: 2499, compareAtPrice: 3499, costPrice: 1050, stock: 28, lowStockThreshold: 8, soldCount: 164, rating: 4.8, description: 'Breathable 100% cotton A-line midi dress with botanical print, side pockets, flared sleeves, and tailored waist tie. Sizes S, M, L, XL.', imageUrl: 'https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=800&q=80', tags: ['fashion', 'dress', 'midi', 'women', 'cotton'] },
+    { name: 'RoyalWeave Embroidered Anarkali Kurta Dress', sku: 'FA-4005', cat: 'Fashion & Apparel', brand: 'RoyalWeave', price: 3899, compareAtPrice: 5499, costPrice: 1750, stock: 16, lowStockThreshold: 6, soldCount: 132, rating: 4.9, description: 'Festive georgette Anarkali ethnic dress with delicate zari neckline embroidery, soft lining, and matching dupatta. Sizes XS to XXL.', imageUrl: 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=800&q=80', tags: ['fashion', 'dress', 'kurta', 'anarkali', 'ethnic', 'indian'] },
+    { name: 'UrbanLine Linen Wrap Evening Dress', sku: 'FA-4006', cat: 'Fashion & Apparel', brand: 'UrbanLine', price: 3299, compareAtPrice: 4299, costPrice: 1400, stock: 22, lowStockThreshold: 7, soldCount: 89, rating: 4.7, description: 'Minimalist tailored wrap dress crafted from breathable linen blend with clean drape, concealed fastening, and day-to-evening silhouette. Sizes S to XL.', imageUrl: 'https://images.unsplash.com/photo-1515372039744-b8f02a3ae446?auto=format&fit=crop&w=800&q=80', tags: ['fashion', 'dress', 'evening', 'linen', 'women'] },
+    { name: 'MonarchCraft Slim Fit Oxford Shirt', sku: 'FA-4007', cat: 'Fashion & Apparel', brand: 'MonarchCraft', price: 1899, compareAtPrice: 2699, costPrice: 780, stock: 34, lowStockThreshold: 10, soldCount: 118, rating: 4.6, description: 'Crisp long-staple cotton button-down Oxford shirt with spread collar, tailored slim fit, and wrinkle-resistant finish. Sizes M to XXL.', imageUrl: 'https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?auto=format&fit=crop&w=800&q=80', tags: ['fashion', 'shirt', 'men', 'formal', 'cotton'] },
+    { name: 'NovaPhone 15 Pro 5G (256GB)', sku: 'MB-6001', cat: 'Smartphones & Mobiles', brand: 'NovaPhone', price: 69999, compareAtPrice: 79999, costPrice: 51000, stock: 18, lowStockThreshold: 5, soldCount: 146, rating: 4.9, description: 'Flagship 6.3" LTPO 120Hz OLED smartphone with pro triple-lens 50MP OIS camera system, titanium frame, 4nm chipset, 256GB storage, and all-day 5G battery.', imageUrl: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?auto=format&fit=crop&w=800&q=80', tags: ['phone', 'smartphone', 'mobile', '5g', 'flagship'] },
+    { name: 'PixelLite 9a 5G Smartphone (128GB)', sku: 'MB-6002', cat: 'Smartphones & Mobiles', brand: 'PixelLite', price: 29999, compareAtPrice: 34999, costPrice: 21500, stock: 25, lowStockThreshold: 8, soldCount: 198, rating: 4.8, description: 'Clean Android 5G smartphone featuring 6.4" AMOLED display, night-mode 64MP camera, 8GB RAM, 128GB storage, IP67 water resistance, and 5000mAh battery.', imageUrl: 'https://images.unsplash.com/photo-1598327105666-5b89351aff97?auto=format&fit=crop&w=800&q=80', tags: ['phone', 'smartphone', 'mobile', '5g', 'android'] },
+    { name: 'VoltMax Neo 5G Phone (128GB)', sku: 'MB-6003', cat: 'Smartphones & Mobiles', brand: 'VoltMax', price: 18999, compareAtPrice: 22999, costPrice: 13200, stock: 41, lowStockThreshold: 10, soldCount: 234, rating: 4.7, description: 'Value powerhouse 5G mobile with 6.67" 120Hz AMOLED display, 80W fast charging, 5500mAh battery, 8GB RAM, stereo speakers, and 50MP dual AI camera.', imageUrl: 'https://images.unsplash.com/photo-1565849904461-04a58ad377e0?auto=format&fit=crop&w=800&q=80', tags: ['phone', 'smartphone', 'mobile', '5g', 'value'] },
+    { name: 'AeroTab Air 11" 5G Tablet / Phone Companion', sku: 'MB-6004', cat: 'Smartphones & Mobiles', brand: 'AeroTech', price: 24999, compareAtPrice: 28999, costPrice: 17400, stock: 9, lowStockThreshold: 10, soldCount: 74, rating: 4.6, description: 'Slim 11-inch 2K display cellular tablet with voice/SIM support, quad speakers, 8000mAh battery, and stylus compatibility for work and entertainment.', imageUrl: 'https://images.unsplash.com/photo-1580910051074-3eb694886505?auto=format&fit=crop&w=800&q=80', tags: ['phone', 'mobile', 'tablet', '5g', 'work'] },
   ];
 
   const products = rawProducts.map((p) => ({
-    _id: oid(),
+    _id: stableId(`prod:${p.sku}`),
     name: p.name,
     sku: p.sku,
     slug: `${slugify(p.name)}-${p.sku.toLowerCase()}`,
@@ -162,7 +238,7 @@ function createInitialState() {
   const prodBySku = Object.fromEntries(products.map((p) => [p.sku, p]));
 
   const transactions = products.map((p) => ({
-    _id: oid(),
+    _id: stableId(`txn:init:${p.sku}`),
     product: p._id,
     productName: p.name,
     sku: p.sku,
@@ -207,18 +283,19 @@ function createInitialState() {
       };
     });
     const subtotal = Number(items.reduce((s, it) => s + it.subtotal, 0).toFixed(2));
-    const shippingCost = subtotal >= 150 ? 0 : 12.99;
-    const tax = Number((subtotal * 0.08).toFixed(2));
+    const shippingCost = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE;
+    const tax = Number((subtotal * GST_RATE).toFixed(2));
     const totalAmount = Number((subtotal + shippingCost + tax).toFixed(2));
     const paymentStatus = spec.status === 'Cancelled' ? 'Refunded' : 'Completed';
-    const orderId = oid();
+    const orderId = stableId(`order:${spec.orderNumber}`);
     const payment = {
-      _id: oid(),
+      _id: stableId(`payment:${spec.orderNumber}`),
       order: orderId,
       user: spec.user._id,
       transactionId: `TXN-${20260001 + i}`,
       method: spec.method,
       amount: totalAmount,
+      currency: 'INR',
       status: paymentStatus,
       cardLast4: spec.cardLast4 || '',
       upiId: spec.upiId || '',
@@ -271,7 +348,7 @@ function createInitialState() {
     o.items.forEach((it) => {
       const pr = prodBySku[it.sku];
       transactions.push({
-        _id: oid(),
+        _id: stableId(`txn:ord:${o.orderNumber}:${it.sku}`),
         product: pr._id,
         productName: pr.name,
         sku: pr.sku,
@@ -299,15 +376,39 @@ function getState() {
 
 function createServerlessDemoApp() {
   const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+  app.use(securityHeaders);
   app.use(cors({ origin: true, credentials: true }));
   app.use(express.json({ limit: '2mb' }));
+  app.use(sanitizeInput);
+  const authLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 60, message: 'Too many authentication attempts. Please wait and try again.' });
+  app.use('/api/auth', authLimiter);
 
   const auth = (req, res, next) => {
     const hdr = req.headers.authorization || '';
     if (!hdr.startsWith('Bearer ')) return res.status(401).json({ message: 'Authentication required. Please sign in.' });
     try {
       const decoded = jwt.verify(hdr.slice(7).trim(), JWT_SECRET);
-      const user = getState().users.find((u) => u._id === decoded.id);
+      const state = getState();
+      let user =
+        state.users.find((u) => u._id === decoded.id) ||
+        (decoded.email ? state.users.find((u) => u.email === String(decoded.email).toLowerCase()) : null);
+      if (!user && decoded.id && decoded.email) {
+        // Hydrate freshly registered customer across serverless instances/cold starts
+        user = {
+          _id: decoded.id,
+          name: decoded.name || String(decoded.email).split('@')[0],
+          email: String(decoded.email).toLowerCase(),
+          passwordHash: '',
+          role: decoded.role === 'admin' ? 'admin' : 'customer',
+          phone: decoded.phone || '',
+          address: {},
+          isActive: true,
+          createdAt: new Date().toISOString(),
+        };
+        state.users.push(user);
+      }
       if (!user) return res.status(401).json({ message: 'User account no longer exists.' });
       if (!user.isActive) return res.status(403).json({ message: 'Account deactivated.' });
       req.user = user;
@@ -322,10 +423,24 @@ function createServerlessDemoApp() {
     return next();
   };
 
-  function getPopulatedCart(userId) {
+  function getUserCartItems(req, userId) {
+    const fromCookie = readDemoCartCookie(req, userId);
+    if (fromCookie !== null) {
+      getState().carts.set(userId, fromCookie);
+      return fromCookie;
+    }
+    return getState().carts.get(userId) || [];
+  }
+
+  function saveUserCartItems(res, userId, items) {
+    getState().carts.set(userId, items);
+    writeDemoCartCookie(res, userId, items);
+  }
+
+  function getPopulatedCart(userId, overrideItems = null) {
     const state = getState();
     const catMap = new Map(state.categories.map((c) => [c._id, c]));
-    const raw = state.carts.get(userId) || [];
+    const raw = overrideItems !== null ? overrideItems : (state.carts.get(userId) || []);
     const items = [];
     for (const it of raw) {
       const prod = state.products.find((p) => p._id === it.product && p.isActive);
@@ -340,8 +455,8 @@ function createServerlessDemoApp() {
     }
     const itemCount = items.reduce((s, x) => s + x.quantity, 0);
     const subtotal = Number(items.reduce((s, x) => s + x.subtotal, 0).toFixed(2));
-    const shippingCost = subtotal === 0 || subtotal >= 150 ? 0 : 12.99;
-    const tax = Number((subtotal * 0.08).toFixed(2));
+    const shippingCost = subtotal === 0 || subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE;
+    const tax = Number((subtotal * GST_RATE).toFixed(2));
     return {
       items,
       itemCount,
@@ -388,6 +503,26 @@ function createServerlessDemoApp() {
   });
 
   app.get('/api/auth/me', auth, (req, res) => res.json({ user: sanitizeUser(req.user) }));
+
+  // Settings (single source of truth for GST, INR, shipping threshold)
+  app.get('/api/settings/public', (_req, res) => {
+    const state = getState();
+    res.json({ config: getPublicStoreConfig(state.settings || {}) });
+  });
+  app.get('/api/settings', auth, adminOnly, (_req, res) => {
+    const state = getState();
+    const s = { ...STORE_DEFAULTS, ...(state.settings || {}) };
+    res.json({ settings: s, config: getPublicStoreConfig(s) });
+  });
+  app.put('/api/settings', auth, adminOnly, (req, res) => {
+    const state = getState();
+    state.settings = { ...STORE_DEFAULTS, ...(state.settings || {}) };
+    const allowed = ['storeName', 'gstRate', 'freeShippingThreshold', 'shippingFee', 'returnWindowDays', 'codEnabled'];
+    for (const k of allowed) {
+      if (req.body?.[k] !== undefined) state.settings[k] = req.body[k];
+    }
+    res.json({ message: 'Store settings updated successfully.', settings: state.settings, config: getPublicStoreConfig(state.settings) });
+  });
 
   // Categories
   app.get('/api/categories', (req, res) => {
@@ -437,7 +572,20 @@ function createServerlessDemoApp() {
     let list = state.products.filter((p) => includeInactive === 'true' || p.isActive);
     if (search && search.trim()) {
       const q = search.trim().toLowerCase();
-      list = list.filter((p) => [p.name, p.sku, p.brand, p.description].some((f) => String(f || '').toLowerCase().includes(q)));
+      list = list.filter((p) => [p.name, p.sku, p.brand, p.description, ...(p.tags || [])].some((f) => String(f || '').toLowerCase().includes(q)));
+      list.sort((a, b) => {
+        const score = (p) => {
+          const n = String(p.name || '').toLowerCase();
+          const s = String(p.sku || '').toLowerCase();
+          const br = String(p.brand || '').toLowerCase();
+          if (s === q || n === q) return 0;
+          if (n.includes(q)) return 1;
+          if (s.includes(q) || br.includes(q)) return 2;
+          if ((p.tags || []).some((t) => String(t).toLowerCase().includes(q))) return 3;
+          return 4;
+        };
+        return score(a) - score(b);
+      });
     }
     if (category && category !== 'all') {
       list = list.filter((p) => p.categoryId === category || catMap.get(p.categoryId)?.slug === category);
@@ -520,68 +668,117 @@ function createServerlessDemoApp() {
 
   app.delete('/api/products/:id', auth, adminOnly, (req, res) => {
     const state = getState();
-    const idx = state.products.findIndex((p) => p._id === req.params.id);
-    if (idx < 0) return res.status(404).json({ message: 'Product not found.' });
-    state.products.splice(idx, 1);
-    res.json({ message: 'Product deleted successfully.' });
+    const prod = state.products.find((p) => p._id === req.params.id);
+    if (!prod) return res.status(404).json({ message: 'Product not found.' });
+    prod.isActive = false;
+    res.json({ message: `${prod.name} archived from storefront (order history preserved).`, archived: true, product: prod });
   });
 
   // Cart
-  app.get('/api/cart', auth, (req, res) => res.json({ cart: getPopulatedCart(req.user._id) }));
+  app.get('/api/cart', auth, (req, res) => {
+    const items = getUserCartItems(req, req.user._id);
+    res.json({ cart: getPopulatedCart(req.user._id, items) });
+  });
 
   app.post('/api/cart/items', auth, (req, res) => {
     const state = getState();
-    const { productId, quantity = 1 } = req.body;
-    const qty = parseInt(quantity, 10);
-    const prod = state.products.find((p) => p._id === productId && p.isActive);
+    const body = req.body || {};
+    const productId = String(body.productId || '').trim();
+    const qty = parseInt(body.quantity ?? 1, 10);
+    if (!productId) return res.status(400).json({ message: 'Product ID is required.' });
+    if (!Number.isInteger(qty) || qty < 1) return res.status(400).json({ message: 'Quantity must be at least 1.' });
+
+    const prod = state.products.find(
+      (p) => (p._id === productId || p.sku === productId.toUpperCase()) && p.isActive
+    );
     if (!prod) return res.status(404).json({ message: 'Product is not available.' });
     if (prod.stock <= 0) return res.status(400).json({ message: `${prod.name} is currently out of stock.` });
-    const items = state.carts.get(req.user._id) || [];
-    const existing = items.find((i) => i.product === productId);
+
+    const items = getUserCartItems(req, req.user._id).map((i) => ({ ...i }));
+    const existing = items.find((i) => i.product === prod._id);
     const nextQty = (existing ? existing.quantity : 0) + qty;
     if (nextQty > prod.stock) return res.status(400).json({ message: `Only ${prod.stock} unit(s) of ${prod.name} available.` });
     if (existing) existing.quantity = nextQty;
-    else items.push({ product: productId, quantity: nextQty });
-    state.carts.set(req.user._id, items);
-    res.json({ message: `${prod.name} added to cart.`, cart: getPopulatedCart(req.user._id) });
+    else items.push({ product: prod._id, quantity: nextQty });
+    saveUserCartItems(res, req.user._id, items);
+    res.json({ message: `${prod.name} added to cart.`, cart: getPopulatedCart(req.user._id, items) });
   });
 
   app.put('/api/cart/items/:productId', auth, (req, res) => {
     const state = getState();
-    const qty = parseInt(req.body.quantity, 10);
-    const items = state.carts.get(req.user._id) || [];
-    if (qty <= 0) {
-      state.carts.set(req.user._id, items.filter((i) => i.product !== req.params.productId));
-      return res.json({ message: 'Item removed from cart.', cart: getPopulatedCart(req.user._id) });
+    const qty = parseInt((req.body || {}).quantity, 10);
+    if (!Number.isInteger(qty) || qty < 0) return res.status(400).json({ message: 'Quantity must be 0 or greater.' });
+    const items = getUserCartItems(req, req.user._id).map((i) => ({ ...i }));
+    if (qty === 0) {
+      const next = items.filter((i) => i.product !== req.params.productId);
+      saveUserCartItems(res, req.user._id, next);
+      return res.json({ message: 'Item removed from cart.', cart: getPopulatedCart(req.user._id, next) });
     }
     const prod = state.products.find((p) => p._id === req.params.productId);
     if (!prod) return res.status(404).json({ message: 'Product not found.' });
     if (qty > prod.stock) return res.status(400).json({ message: `Only ${prod.stock} left in stock.` });
     const ex = items.find((i) => i.product === req.params.productId);
-    if (ex) ex.quantity = qty;
-    state.carts.set(req.user._id, items);
-    res.json({ message: 'Cart quantity updated.', cart: getPopulatedCart(req.user._id) });
+    if (!ex) return res.status(404).json({ message: 'Item not found in cart.' });
+    ex.quantity = qty;
+    saveUserCartItems(res, req.user._id, items);
+    res.json({ message: 'Cart quantity updated.', cart: getPopulatedCart(req.user._id, items) });
   });
 
   app.delete('/api/cart/items/:productId', auth, (req, res) => {
-    const state = getState();
-    const items = (state.carts.get(req.user._id) || []).filter((i) => i.product !== req.params.productId);
-    state.carts.set(req.user._id, items);
-    res.json({ message: 'Item removed from cart.', cart: getPopulatedCart(req.user._id) });
+    const items = getUserCartItems(req, req.user._id).filter((i) => i.product !== req.params.productId);
+    saveUserCartItems(res, req.user._id, items);
+    res.json({ message: 'Item removed from cart.', cart: getPopulatedCart(req.user._id, items) });
   });
 
   app.delete('/api/cart', auth, (req, res) => {
-    getState().carts.set(req.user._id, []);
-    res.json({ message: 'Cart cleared.', cart: getPopulatedCart(req.user._id) });
+    saveUserCartItems(res, req.user._id, []);
+    res.json({ message: 'Cart cleared.', cart: getPopulatedCart(req.user._id, []) });
+  });
+
+  // Payment config (Razorpay / Simulation)
+  app.get('/api/orders/payment-config', (_req, res) => {
+    res.json({
+      mode: getPaymentProviderMode(),
+      razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
+      supportedMethods: ['UPI', 'Card', 'NetBanking', 'COD'],
+    });
   });
 
   // Orders
   app.post('/api/orders', auth, (req, res) => {
     const state = getState();
-    const { shippingAddress = {}, paymentMethod = 'Card', paymentDetails = {}, simulateFailure = false } = req.body;
-    const raw = state.carts.get(req.user._id) || [];
+    const {
+      shippingAddress = {},
+      paymentMethod = 'Card',
+      paymentDetails = {},
+      simulateFailure = false,
+      idempotencyKey = '',
+    } = req.body || {};
+
+    const cleanIdempotencyKey = String(req.headers['idempotency-key'] || idempotencyKey || '').trim().slice(0, 128);
+    if (cleanIdempotencyKey) {
+      const existing = state.orders.find((o) => o.userId === req.user._id && o.idempotencyKey === cleanIdempotencyKey);
+      if (existing) {
+        return res.status(200).json({ message: `Order ${existing.orderNumber} already placed.`, order: existing, duplicatePrevented: true });
+      }
+    }
+
+    const raw = getUserCartItems(req, req.user._id);
     if (!raw.length) return res.status(400).json({ message: 'Your shopping cart is empty.' });
-    if (simulateFailure) return res.status(402).json({ message: 'Payment authorization failed. Inventory was not reduced.', paymentStatus: 'Failed' });
+
+    if (paymentMethod === 'Card') {
+      const rawCard = String(paymentDetails.cardNumber || '').replace(/\D+/g, '');
+      if (rawCard.length < 13 || rawCard.length > 19) {
+        return res.status(400).json({ message: 'Please enter a valid 13–16 digit card number.' });
+      }
+    } else if (paymentMethod === 'UPI') {
+      const cleanUpi = String(paymentDetails.upiId || '').trim();
+      if (!/^[a-zA-Z0-9._-]{2,}@[a-zA-Z]{2,}$/.test(cleanUpi)) {
+        return res.status(400).json({ message: 'Please enter a valid UPI ID (e.g. name@okaxis or name@ybl).' });
+      }
+    }
+
+    if (simulateFailure && STORE_DEFAULTS.allowSimulatedPaymentFailure) return res.status(402).json({ message: 'Payment authorization failed. Inventory was not reduced.', paymentStatus: 'Failed' });
 
     const orderItems = [];
     for (const ci of raw) {
@@ -591,8 +788,8 @@ function createServerlessDemoApp() {
     }
 
     const subtotal = Number(orderItems.reduce((s, it) => s + it.subtotal, 0).toFixed(2));
-    const shippingCost = subtotal >= 150 ? 0 : 12.99;
-    const tax = Number((subtotal * 0.08).toFixed(2));
+    const shippingCost = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE;
+    const tax = Number((subtotal * GST_RATE).toFixed(2));
     const totalAmount = Number((subtotal + shippingCost + tax).toFixed(2));
     const isCOD = paymentMethod === 'COD';
     const orderNumber = `ORD-${new Date().getFullYear()}-${crypto.randomInt(2000, 9999)}`;
@@ -607,6 +804,7 @@ function createServerlessDemoApp() {
       state.transactions.unshift({ _id: oid(), product: pr._id, productName: pr.name, sku: pr.sku, type: 'order_deduction', quantityChange: -it.quantity, previousStock: prev, newStock: pr.stock, referenceOrderNumber: orderNumber, reason: `Automatic stock deduction for order ${orderNumber}`, performedBy: sanitizeUser(req.user), createdAt: nowIso });
     });
 
+    const { cardLast4, upiId } = sanitizePaymentDetails(paymentMethod, paymentDetails);
     const payment = {
       _id: oid(),
       order: orderId,
@@ -614,15 +812,17 @@ function createServerlessDemoApp() {
       transactionId: `TXN-${Date.now().toString().slice(-8)}`,
       method: paymentMethod,
       amount: totalAmount,
+      currency: 'INR',
       status: isCOD ? 'Pending' : 'Completed',
-      cardLast4: paymentMethod === 'Card' ? String(paymentDetails.cardNumber || '').replace(/\s+/g, '').slice(-4) : '',
-      upiId: paymentMethod === 'UPI' ? String(paymentDetails.upiId || '') : '',
+      cardLast4,
+      upiId,
       paidAt: isCOD ? null : nowIso,
     };
 
     const order = {
       _id: orderId,
       orderNumber,
+      ...(cleanIdempotencyKey ? { idempotencyKey: cleanIdempotencyKey } : {}),
       user: { _id: req.user._id, name: req.user.name, email: req.user.email, phone: req.user.phone },
       userId: req.user._id,
       items: orderItems,
@@ -633,7 +833,7 @@ function createServerlessDemoApp() {
       status: isCOD ? 'Pending' : 'Confirmed',
       paymentStatus: isCOD ? 'Pending' : 'Completed',
       payment,
-      shippingAddress: { ...shippingAddress, country: shippingAddress.country || 'United States' },
+      shippingAddress: { ...shippingAddress, country: shippingAddress.country || 'India' },
       trackingNumber: '',
       stockDeducted: true,
       stockRestored: false,
@@ -645,7 +845,7 @@ function createServerlessDemoApp() {
       updatedAt: nowIso,
     };
     state.orders.unshift(order);
-    state.carts.set(req.user._id, []);
+    saveUserCartItems(res, req.user._id, []);
     res.status(201).json({ message: `Order ${orderNumber} placed successfully!`, order });
   });
 
@@ -892,6 +1092,98 @@ function createServerlessDemoApp() {
       },
       rows,
     });
+  });
+
+  // CommerceCore Intelligence AI endpoints
+  app.post('/api/ai/admin/copilot', auth, adminOnly, async (req, res) => {
+    try {
+      const query = String(req.body?.query || '').trim();
+      const history = Array.isArray(req.body?.history) ? req.body.history : [];
+      if (!query) return res.status(400).json({ message: 'Please enter a question for the AI Copilot.' });
+      const state = getState();
+      const catMap = new Map(state.categories.map((c) => [c._id, c]));
+      const products = state.products.map((p) => sanitizeProduct(p, catMap));
+      const customers = state.users.filter((u) => u.role === 'customer');
+      const snapshot = buildAdminSnapshot({ products, orders: state.orders, customers });
+      const result = await runAdminCopilot({ query, history, snapshot });
+      return res.json(result);
+    } catch (err) {
+      return res.status(500).json({ message: err.message || 'AI Copilot failed.' });
+    }
+  });
+
+  app.post('/api/ai/assistant', async (req, res) => {
+    try {
+      const query = String(req.body?.query || '').trim();
+      const history = Array.isArray(req.body?.history) ? req.body.history : [];
+      if (!query) return res.status(400).json({ message: 'Please ask a question about products, budgets, shipping, or orders.' });
+      const state = getState();
+      const catMap = new Map(state.categories.map((c) => [c._id, c]));
+      const products = state.products.filter((p) => p.isActive).map((p) => sanitizeProduct(p, catMap));
+
+      let customerOrders = null;
+      const hdr = req.headers.authorization || '';
+      if (hdr.startsWith('Bearer ')) {
+        try {
+          const decoded = jwt.verify(hdr.slice(7).trim(), JWT_SECRET);
+          customerOrders = state.orders.filter((o) => o.userId === decoded.id);
+        } catch {
+          customerOrders = null;
+        }
+      }
+      const result = await runCustomerAssistant({
+        query,
+        history,
+        products,
+        customerOrders,
+        settings: { ...STORE_DEFAULTS, ...(state.settings || {}) },
+      });
+      return res.json(result);
+    } catch (err) {
+      return res.status(500).json({ message: err.message || 'Shopping assistant failed.' });
+    }
+  });
+
+  // Intelligence ML endpoints (Forecasting, Fraud Detection, Smart Recommendations)
+  app.get('/api/intelligence/forecast', auth, adminOnly, async (req, res) => {
+    const state = getState();
+    const catMap = new Map(state.categories.map((c) => [c._id, c]));
+    const products = state.products.map((p) => sanitizeProduct(p, catMap));
+    const result = await computeForecast({ days: req.query.days || 30, products, orders: state.orders });
+    res.json(result);
+  });
+
+  app.get('/api/intelligence/fraud', auth, adminOnly, async (_req, res) => {
+    const result = await computeFraudScores({ orders: getState().orders });
+    res.json(result);
+  });
+
+  app.get('/api/intelligence/recommendations', async (req, res) => {
+    const state = getState();
+    const catMap = new Map(state.categories.map((c) => [c._id, c]));
+    const products = state.products.filter((p) => p.isActive).map((p) => sanitizeProduct(p, catMap));
+    const productId = req.query.productId ? String(req.query.productId) : null;
+    const limit = Math.min(8, Math.max(1, parseInt(req.query.limit || '4', 10)));
+    let purchasedIds = [];
+    const hdr = req.headers.authorization || '';
+    if (hdr.startsWith('Bearer ')) {
+      try {
+        const decoded = jwt.verify(hdr.slice(7).trim(), JWT_SECRET);
+        purchasedIds = state.orders
+          .filter((o) => o.userId === decoded.id && o.status !== 'Cancelled')
+          .flatMap((o) => (o.items || []).map((it) => String(it.product)));
+      } catch {
+        purchasedIds = [];
+      }
+    }
+    const result = await computeRecommendations({
+      productId,
+      purchasedIds,
+      limit,
+      products,
+      orders: state.orders.filter((o) => o.status !== 'Cancelled'),
+    });
+    res.json(result);
   });
 
   app.use('/api', (req, res) => res.status(404).json({ message: `Route not found: ${req.method} ${req.originalUrl}` }));

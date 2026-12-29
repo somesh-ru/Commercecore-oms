@@ -1,5 +1,6 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { getJwtSecret } = require('../config/storeConfig');
 
 function signToken(user) {
   return jwt.sign(
@@ -8,7 +9,7 @@ function signToken(user) {
       role: user.role,
       email: user.email,
     },
-    process.env.JWT_SECRET || 'commercecore_fallback_secret',
+    getJwtSecret({ allowDemoFallback: process.env.ENABLE_MEMORY_DB_FALLBACK === 'true' }),
     { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
   );
 }
@@ -25,7 +26,10 @@ async function protect(req, res, next) {
       return res.status(401).json({ message: 'Authentication token is missing.' });
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'commercecore_fallback_secret');
+    const decoded = jwt.verify(
+      token,
+      getJwtSecret({ allowDemoFallback: process.env.ENABLE_MEMORY_DB_FALLBACK === 'true' })
+    );
     const user = await User.findById(decoded.id);
     if (!user) {
       return res.status(401).json({ message: 'User account no longer exists.' });

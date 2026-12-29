@@ -110,7 +110,7 @@ router.put(
           city: address.city ?? req.user.address?.city ?? '',
           state: address.state ?? req.user.address?.state ?? '',
           postalCode: address.postalCode ?? req.user.address?.postalCode ?? '',
-          country: address.country ?? req.user.address?.country ?? 'United States',
+          country: address.country ?? req.user.address?.country ?? 'India',
         };
       }
       await req.user.save();

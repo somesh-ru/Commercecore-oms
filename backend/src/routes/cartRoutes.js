@@ -1,7 +1,10 @@
 const express = require('express');
 const { body } = require('express-validator');
+const mongoose = require('mongoose');
 const Cart = require('../models/Cart');
 const Product = require('../models/Product');
+const StoreSettings = require('../models/StoreSettings');
+const { calculateOrderTotals } = require('../config/storeConfig');
 const { protect } = require('../middleware/auth');
 const { handleValidation } = require('../middleware/errorHandler');
 
@@ -13,7 +16,14 @@ async function getPopulatedCart(userId) {
     populate: { path: 'category', select: 'name slug' },
   });
   if (!cart) {
-    cart = await Cart.create({ user: userId, items: [] });
+    cart = await Cart.findOneAndUpdate(
+      { user: userId },
+      { $setOnInsert: { user: userId, items: [] } },
+      { upsert: true, new: true }
+    ).populate({
+      path: 'items.product',
+      populate: { path: 'category', select: 'name slug' },
+    });
   }
 
   // Filter out deleted products cleanly
@@ -40,18 +50,20 @@ async function getPopulatedCart(userId) {
   });
 
   const itemCount = items.reduce((sum, it) => sum + it.quantity, 0);
-  const subtotal = Number(items.reduce((sum, it) => sum + it.subtotal, 0).toFixed(2));
-  const shippingCost = subtotal === 0 || subtotal >= 150 ? 0 : 12.99;
-  const tax = Number((subtotal * 0.08).toFixed(2));
-  const totalAmount = Number((subtotal + shippingCost + tax).toFixed(2));
+  const rawSubtotal = Number(items.reduce((sum, it) => sum + it.subtotal, 0).toFixed(2));
+  const settings = await StoreSettings.getOrCreateDefault();
+  const totals = calculateOrderTotals(rawSubtotal, settings.toObject());
 
   return {
     items,
     itemCount,
-    subtotal,
-    shippingCost,
-    tax,
-    totalAmount,
+    subtotal: totals.subtotal,
+    discountAmount: totals.discountAmount,
+    shippingCost: totals.shippingCost,
+    tax: totals.tax,
+    gstRate: totals.gstRate,
+    freeShippingThreshold: totals.freeShippingThreshold,
+    totalAmount: totals.totalAmount,
     hasStockIssue: items.some((it) => !it.inStock || it.maxStock === 0),
   };
 }
@@ -79,8 +91,15 @@ router.post(
   handleValidation,
   async (req, res, next) => {
     try {
-      const { productId } = req.body;
-      const qty = parseInt(req.body.quantity || 1, 10);
+      const productId = String(req.body.productId || '').trim();
+      const qty = parseInt(req.body.quantity ?? 1, 10);
+
+      if (!mongoose.Types.ObjectId.isValid(productId)) {
+        return res.status(400).json({ message: 'Invalid product identifier.' });
+      }
+      if (!Number.isInteger(qty) || qty < 1) {
+        return res.status(400).json({ message: 'Quantity must be at least 1.' });
+      }
 
       const product = await Product.findById(productId);
       if (!product || !product.isActive) {
@@ -126,8 +145,12 @@ router.put(
   handleValidation,
   async (req, res, next) => {
     try {
-      const { productId } = req.params;
+      const productId = String(req.params.productId || '').trim();
       const qty = parseInt(req.body.quantity, 10);
+
+      if (!mongoose.Types.ObjectId.isValid(productId)) {
+        return res.status(400).json({ message: 'Invalid product identifier.' });
+      }
 
       const cart = await Cart.findOne({ user: req.user._id });
       if (!cart) return res.status(404).json({ message: 'Cart not found.' });

@@ -4,6 +4,7 @@ const Category = require('../models/Category');
 const Product = require('../models/Product');
 const { protect, authorize } = require('../middleware/auth');
 const { handleValidation } = require('../middleware/errorHandler');
+const { validateObjectId } = require('../middleware/security');
 
 const router = express.Router();
 
@@ -63,6 +64,7 @@ router.put(
   '/:id',
   protect,
   authorize('admin'),
+  validateObjectId('id'),
   [
     body('name').optional().trim().isLength({ min: 2, max: 60 }).withMessage('Category name must be 2–60 characters.'),
     body('description').optional().trim().isLength({ max: 300 }),
@@ -87,7 +89,7 @@ router.put(
 );
 
 // DELETE /api/categories/:id (Admin)
-router.delete('/:id', protect, authorize('admin'), async (req, res, next) => {
+router.delete('/:id', protect, authorize('admin'), validateObjectId('id'), async (req, res, next) => {
   try {
     const linkedCount = await Product.countDocuments({ category: req.params.id });
     if (linkedCount > 0) {

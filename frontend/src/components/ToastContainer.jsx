@@ -40,7 +40,7 @@ export function ToastContainer() {
           >
             {ICONS[item.type] || ICONS.info}
             <div className="flex-1 min-w-0">
-              {item.title && <p className="font-semibold text-[#0f1f3d] leading-snug">{item.title}</p>}
+              {item.title && <p className="font-semibold text-[#09090b] leading-snug">{item.title}</p>}
               <p className="text-slate-600 leading-snug break-words">{item.message}</p>
             </div>
             <button

@@ -75,7 +75,7 @@ export function AdminOrdersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-extrabold text-[#0f1f3d] tracking-tight">Order Management</h1>
+        <h1 className="text-2xl font-extrabold text-[#09090b] tracking-tight">Order Management</h1>
         <p className="text-sm text-slate-500">Review incoming orders, update fulfillment stages, and assign tracking IDs.</p>
       </div>
 
@@ -88,7 +88,7 @@ export function AdminOrdersPage() {
             onClick={() => setStatusFilter(st)}
             className={`px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border transition cursor-pointer ${
               statusFilter === st
-                ? 'bg-[#0f1f3d] text-white border-[#0f1f3d]'
+                ? 'bg-[#09090b] text-white border-[#09090b]'
                 : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
             }`}
           >
@@ -121,14 +121,14 @@ export function AdminOrdersPage() {
               {
                 key: 'orderNumber',
                 label: 'Order #',
-                render: (o) => <span className="font-mono text-xs font-bold text-[#0f1f3d]">{o.orderNumber}</span>,
+                render: (o) => <span className="font-mono text-xs font-bold text-[#09090b]">{o.orderNumber}</span>,
               },
               {
                 key: 'customer',
                 label: 'Customer',
                 render: (o) => (
                   <div>
-                    <p className="font-semibold text-[#0f1f3d]">{o.user?.name || o.shippingAddress?.fullName}</p>
+                    <p className="font-semibold text-[#09090b]">{o.user?.name || o.shippingAddress?.fullName}</p>
                     <p className="text-xs text-slate-400">{o.user?.email}</p>
                   </div>
                 ),
@@ -144,7 +144,7 @@ export function AdminOrdersPage() {
                 key: 'total',
                 label: 'Total',
                 align: 'right',
-                render: (o) => <span className="font-bold text-[#0f1f3d]">{formatCurrency(o.totalAmount)}</span>,
+                render: (o) => <span className="font-bold text-[#09090b]">{formatCurrency(o.totalAmount)}</span>,
               },
               {
                 key: 'payment',
@@ -166,7 +166,7 @@ export function AdminOrdersPage() {
                   <button
                     type="button"
                     onClick={() => openOrder(o)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0f1f3d] hover:bg-[#1e3a8a] text-white text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#09090b] hover:bg-[#18181b] text-white text-xs font-semibold cursor-pointer"
                   >
                     <Eye className="w-3.5 h-3.5" />
                     Process
@@ -190,7 +190,7 @@ export function AdminOrdersPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
               <div className="rounded-xl bg-slate-50 border border-slate-200 p-4">
                 <p className="text-xs font-semibold uppercase text-slate-400 mb-1.5">Customer &amp; Shipping</p>
-                <p className="font-bold text-[#0f1f3d]">{selected.shippingAddress?.fullName}</p>
+                <p className="font-bold text-[#09090b]">{selected.shippingAddress?.fullName}</p>
                 <p className="text-xs text-slate-600">{selected.user?.email} &bull; {selected.shippingAddress?.phone}</p>
                 <p className="text-xs text-slate-600 mt-1">
                   {selected.shippingAddress?.street}, {selected.shippingAddress?.city},{' '}
@@ -204,7 +204,7 @@ export function AdminOrdersPage() {
                   <StatusBadge status={selected.paymentStatus} />
                 </div>
                 <p className="text-xs text-slate-500 font-mono">TXN: {selected.payment?.transactionId || '—'}</p>
-                <p className="text-base font-extrabold text-[#0f1f3d] pt-1">
+                <p className="text-base font-extrabold text-[#09090b] pt-1">
                   Total: {formatCurrency(selected.totalAmount)}
                 </p>
               </div>
@@ -214,10 +214,10 @@ export function AdminOrdersPage() {
               {selected.items.map((it, idx) => (
                 <div key={idx} className="px-4 py-2.5 flex items-center justify-between text-sm">
                   <div>
-                    <p className="font-semibold text-[#0f1f3d]">{it.name}</p>
+                    <p className="font-semibold text-[#09090b]">{it.name}</p>
                     <p className="text-xs text-slate-400 font-mono">SKU: {it.sku} &bull; Qty: {it.quantity} &times; {formatCurrency(it.price)}</p>
                   </div>
-                  <p className="font-bold text-[#0f1f3d]">{formatCurrency(it.subtotal)}</p>
+                  <p className="font-bold text-[#09090b]">{formatCurrency(it.subtotal)}</p>
                 </div>
               ))}
             </div>
@@ -225,7 +225,7 @@ export function AdminOrdersPage() {
             {/* Update Status Form */}
             <form onSubmit={handleUpdate} className="rounded-xl bg-blue-50/50 border border-blue-200 p-4 space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-[#0f1f3d]">Update Fulfillment Status</h3>
+                <h3 className="text-sm font-bold text-[#09090b]">Update Fulfillment Status</h3>
                 <StatusBadge status={selected.status} />
               </div>
 
@@ -260,7 +260,7 @@ export function AdminOrdersPage() {
                   value={note}
                   disabled={selected.status === 'Cancelled'}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder="Packed at Seattle warehouse..."
+                  placeholder="Packed at Bengaluru warehouse..."
                   className="cc-input"
                 />
               </div>
@@ -273,7 +273,7 @@ export function AdminOrdersPage() {
                 <button
                   type="submit"
                   disabled={updating || selected.status === 'Cancelled'}
-                  className="px-4 py-2 rounded-lg bg-[#1e3a8a] hover:bg-[#172e59] text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 rounded-lg bg-[#18181b] hover:bg-[#27272a] text-white text-sm font-semibold cursor-pointer disabled:opacity-50"
                 >
                   {updating ? 'Updating...' : 'Save Order Status'}
                 </button>

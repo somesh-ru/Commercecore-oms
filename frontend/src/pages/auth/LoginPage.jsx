@@ -62,9 +62,9 @@ export function LoginPage({ adminMode = false }) {
     <div className="flex items-start sm:items-center justify-center py-6 sm:py-10 px-4">
       <div className="w-full max-w-md">
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className={`px-7 py-6 text-white ${adminMode ? 'bg-[#081226]' : 'bg-[#0f1f3d]'}`}>
+          <div className={`px-7 py-6 text-white ${adminMode ? 'bg-[#18181b]' : 'bg-[#09090b]'}`}>
             <div className="flex items-center gap-3 mb-2">
-              <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${adminMode ? 'bg-amber-500/20 text-amber-300' : 'bg-[#254aa5] text-white'}`}>
+              <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${adminMode ? 'bg-amber-500/20 text-amber-300' : 'bg-[#18181b] text-white'}`}>
                 {adminMode ? <ShieldCheck className="w-5 h-5" /> : <Store className="w-5 h-5" />}
               </div>
               <div>
@@ -88,7 +88,7 @@ export function LoginPage({ adminMode = false }) {
             )}
 
             <div>
-              <label htmlFor="login-email" className="block text-sm font-semibold text-[#0f1f3d] mb-1">
+              <label htmlFor="login-email" className="block text-sm font-semibold text-[#09090b] mb-1">
                 Email Address
               </label>
               <span className="cc-field-hint">Format: you@example.com</span>
@@ -108,7 +108,7 @@ export function LoginPage({ adminMode = false }) {
             </div>
 
             <div>
-              <label htmlFor="login-password" className="block text-sm font-semibold text-[#0f1f3d] mb-1">
+              <label htmlFor="login-password" className="block text-sm font-semibold text-[#09090b] mb-1">
                 Password
               </label>
               <div className="relative">
@@ -137,7 +137,7 @@ export function LoginPage({ adminMode = false }) {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#1e3a8a] hover:bg-[#172e59] text-white text-sm font-semibold transition cursor-pointer disabled:opacity-60"
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#18181b] hover:bg-[#27272a] text-white text-sm font-semibold transition cursor-pointer disabled:opacity-60"
             >
               {submitting ? 'Signing in...' : adminMode ? 'Enter Admin Console' : 'Sign In'}
               {!submitting && <ArrowRight className="w-4 h-4" />}
@@ -152,18 +152,18 @@ export function LoginPage({ adminMode = false }) {
                 <button
                   type="button"
                   onClick={() => fillDemo('customer')}
-                  className="text-left p-2.5 rounded-lg border border-slate-200 hover:border-[#1e3a8a] hover:bg-blue-50/40 transition cursor-pointer"
+                  className="text-left p-2.5 rounded-lg border border-slate-200 hover:border-[#18181b] hover:bg-blue-50/40 transition cursor-pointer"
                 >
-                  <p className="text-xs font-bold text-[#0f1f3d]">Customer Demo</p>
+                  <p className="text-xs font-bold text-[#09090b]">Customer Demo</p>
                   <p className="text-[11px] text-slate-500 truncate">priya@example.com</p>
                   <p className="text-[10px] text-slate-400">Customer@123</p>
                 </button>
                 <button
                   type="button"
                   onClick={() => fillDemo('admin')}
-                  className="text-left p-2.5 rounded-lg border border-slate-200 hover:border-[#1e3a8a] hover:bg-blue-50/40 transition cursor-pointer"
+                  className="text-left p-2.5 rounded-lg border border-slate-200 hover:border-[#18181b] hover:bg-blue-50/40 transition cursor-pointer"
                 >
-                  <p className="text-xs font-bold text-[#0f1f3d]">Admin Demo</p>
+                  <p className="text-xs font-bold text-[#09090b]">Admin Demo</p>
                   <p className="text-[11px] text-slate-500 truncate">admin@commercecore.com</p>
                   <p className="text-[10px] text-slate-400">Admin@123</p>
                 </button>
@@ -175,13 +175,13 @@ export function LoginPage({ adminMode = false }) {
                 <>
                   <p>
                     New customer?{' '}
-                    <Link to="/register" className="font-semibold text-[#1e3a8a] hover:underline">
+                    <Link to="/register" className="font-semibold text-[#18181b] hover:underline">
                       Create an account
                     </Link>
                   </p>
                   <p>
                     Store administrator?{' '}
-                    <Link to="/admin/login" className="font-semibold text-[#0f1f3d] hover:underline">
+                    <Link to="/admin/login" className="font-semibold text-[#09090b] hover:underline">
                       Admin Console Login
                     </Link>
                   </p>
@@ -189,7 +189,7 @@ export function LoginPage({ adminMode = false }) {
               ) : (
                 <p>
                   Looking for the storefront?{' '}
-                  <Link to="/login" className="font-semibold text-[#1e3a8a] hover:underline">
+                  <Link to="/login" className="font-semibold text-[#18181b] hover:underline">
                     Customer Sign In
                   </Link>
                 </p>

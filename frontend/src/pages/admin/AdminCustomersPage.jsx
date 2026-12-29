@@ -59,7 +59,7 @@ export function AdminCustomersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-extrabold text-[#0f1f3d] tracking-tight">Customer Directory</h1>
+        <h1 className="text-2xl font-extrabold text-[#09090b] tracking-tight">Customer Directory</h1>
         <p className="text-sm text-slate-500">View customer profiles, purchase history, lifetime spend, and account status.</p>
       </div>
 
@@ -89,7 +89,7 @@ export function AdminCustomersPage() {
                 label: 'Customer',
                 render: (c) => (
                   <div>
-                    <p className="font-semibold text-[#0f1f3d]">{c.name}</p>
+                    <p className="font-semibold text-[#09090b]">{c.name}</p>
                     <p className="text-xs text-slate-400">{c.email}</p>
                   </div>
                 ),
@@ -99,13 +99,13 @@ export function AdminCustomersPage() {
                 key: 'orders',
                 label: 'Orders',
                 align: 'center',
-                render: (c) => <span className="font-bold text-[#0f1f3d]">{c.orderCount}</span>,
+                render: (c) => <span className="font-bold text-[#09090b]">{c.orderCount}</span>,
               },
               {
                 key: 'spent',
                 label: 'Total Spent',
                 align: 'right',
-                render: (c) => <span className="font-bold text-[#0f1f3d]">{formatCurrency(c.totalSpent)}</span>,
+                render: (c) => <span className="font-bold text-[#09090b]">{formatCurrency(c.totalSpent)}</span>,
               },
               {
                 key: 'lastOrder',
@@ -127,7 +127,7 @@ export function AdminCustomersPage() {
                     <button
                       type="button"
                       onClick={() => openCustomer(c)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-[#0f1f3d] hover:bg-slate-50 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-[#09090b] hover:bg-slate-50 cursor-pointer"
                     >
                       <Eye className="w-3.5 h-3.5" /> Details
                     </button>
@@ -162,22 +162,22 @@ export function AdminCustomersPage() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
               <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
                 <p className="text-xs text-slate-400 font-semibold uppercase">Orders Placed</p>
-                <p className="text-xl font-extrabold text-[#0f1f3d] mt-1">{selected.orderCount}</p>
+                <p className="text-xl font-extrabold text-[#09090b] mt-1">{selected.orderCount}</p>
               </div>
               <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
                 <p className="text-xs text-slate-400 font-semibold uppercase">Lifetime Spend</p>
-                <p className="text-xl font-extrabold text-[#0f1f3d] mt-1">{formatCurrency(selected.totalSpent)}</p>
+                <p className="text-xl font-extrabold text-[#09090b] mt-1">{formatCurrency(selected.totalSpent)}</p>
               </div>
               <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
                 <p className="text-xs text-slate-400 font-semibold uppercase">Location</p>
-                <p className="text-sm font-semibold text-[#0f1f3d] mt-1">
+                <p className="text-sm font-semibold text-[#09090b] mt-1">
                   {selected.address?.city ? `${selected.address.city}, ${selected.address.state}` : 'Not provided'}
                 </p>
               </div>
             </div>
 
             <div>
-              <h3 className="text-sm font-bold text-[#0f1f3d] mb-2">Order History</h3>
+              <h3 className="text-sm font-bold text-[#09090b] mb-2">Order History</h3>
               <ResponsiveTable
                 ariaLabel="Customer order history"
                 rows={detailOrders}

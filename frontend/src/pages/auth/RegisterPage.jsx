@@ -64,9 +64,9 @@ export function RegisterPage() {
   return (
     <div className="min-h-[calc(100vh-8rem)] flex items-center justify-center py-8 px-4">
       <div className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="bg-[#0f1f3d] text-white px-7 py-6">
+        <div className="bg-[#09090b] text-white px-7 py-6">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#254aa5] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-[#18181b] flex items-center justify-center">
               <UserPlus className="w-5 h-5" />
             </div>
             <div>
@@ -84,7 +84,7 @@ export function RegisterPage() {
           )}
 
           <div>
-            <label htmlFor="reg-name" className="block text-sm font-semibold text-[#0f1f3d] mb-1">
+            <label htmlFor="reg-name" className="block text-sm font-semibold text-[#09090b] mb-1">
               Full Name
             </label>
             <input
@@ -96,13 +96,13 @@ export function RegisterPage() {
               autoComplete="name"
               value={form.name}
               onChange={handleChange}
-              placeholder="Alex Morgan"
+              placeholder="Rohan Kulkarni"
               className="cc-input"
             />
           </div>
 
           <div>
-            <label htmlFor="reg-email" className="block text-sm font-semibold text-[#0f1f3d] mb-1">
+            <label htmlFor="reg-email" className="block text-sm font-semibold text-[#09090b] mb-1">
               Email Address
             </label>
             <span className="cc-field-hint">We will send order receipts to this email</span>
@@ -114,13 +114,13 @@ export function RegisterPage() {
               autoComplete="email"
               value={form.email}
               onChange={handleChange}
-              placeholder="alex@example.com"
+              placeholder="rohan@example.com"
               className="cc-input"
             />
           </div>
 
           <div>
-            <label htmlFor="reg-phone" className="block text-sm font-semibold text-[#0f1f3d] mb-1">
+            <label htmlFor="reg-phone" className="block text-sm font-semibold text-[#09090b] mb-1">
               Phone Number <span className="text-slate-400 font-normal">(optional)</span>
             </label>
             <input
@@ -130,14 +130,14 @@ export function RegisterPage() {
               autoComplete="tel"
               value={form.phone}
               onChange={handleChange}
-              placeholder="+1 (555) 234-5678"
+              placeholder="+91 98765 43210"
               className="cc-input"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="reg-pw" className="block text-sm font-semibold text-[#0f1f3d] mb-1">
+              <label htmlFor="reg-pw" className="block text-sm font-semibold text-[#09090b] mb-1">
                 Password
               </label>
               <span className="cc-field-hint">Minimum 6 characters</span>
@@ -154,7 +154,7 @@ export function RegisterPage() {
               />
             </div>
             <div>
-              <label htmlFor="reg-cpw" className="block text-sm font-semibold text-[#0f1f3d] mb-1">
+              <label htmlFor="reg-cpw" className="block text-sm font-semibold text-[#09090b] mb-1">
                 Confirm Password
               </label>
               <span className="cc-field-hint">Must match password</span>
@@ -175,7 +175,7 @@ export function RegisterPage() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#1e3a8a] hover:bg-[#172e59] text-white text-sm font-semibold transition cursor-pointer disabled:opacity-60"
+            className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#18181b] hover:bg-[#27272a] text-white text-sm font-semibold transition cursor-pointer disabled:opacity-60"
           >
             {submitting ? 'Creating account...' : 'Create Account'}
             {!submitting && <ArrowRight className="w-4 h-4" />}
@@ -183,7 +183,7 @@ export function RegisterPage() {
 
           <p className="text-center text-xs text-slate-500 pt-2">
             Already have an account?{' '}
-            <Link to="/login" className="font-semibold text-[#1e3a8a] hover:underline">
+            <Link to="/login" className="font-semibold text-[#18181b] hover:underline">
               Sign in here
             </Link>
           </p>

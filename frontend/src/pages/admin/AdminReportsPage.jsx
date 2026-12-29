@@ -60,10 +60,10 @@ export function AdminReportsPage() {
         { label: 'Customer', value: (r) => r.customerName },
         { label: 'Email', value: (r) => r.customerEmail },
         { label: 'Items', value: (r) => r.itemCount },
-        { label: 'Subtotal', value: (r) => r.subtotal.toFixed(2) },
-        { label: 'Tax', value: (r) => r.tax.toFixed(2) },
-        { label: 'Shipping', value: (r) => r.shippingCost.toFixed(2) },
-        { label: 'Total', value: (r) => r.totalAmount.toFixed(2) },
+        { label: 'Subtotal (INR)', value: (r) => r.subtotal.toFixed(2) },
+        { label: 'GST 18% (INR)', value: (r) => r.tax.toFixed(2) },
+        { label: 'Shipping (INR)', value: (r) => r.shippingCost.toFixed(2) },
+        { label: 'Total (INR)', value: (r) => r.totalAmount.toFixed(2) },
         { label: 'Payment Method', value: (r) => r.paymentMethod },
         { label: 'Payment Status', value: (r) => r.paymentStatus },
         { label: 'Order Status', value: (r) => r.status },
@@ -80,14 +80,14 @@ export function AdminReportsPage() {
         { label: 'SKU', value: (r) => r.sku },
         { label: 'Product Name', value: (r) => r.name },
         { label: 'Category', value: (r) => r.category },
-        { label: 'Unit Price', value: (r) => r.price.toFixed(2) },
-        { label: 'Unit Cost', value: (r) => r.costPrice.toFixed(2) },
+        { label: 'Unit Price (INR)', value: (r) => r.price.toFixed(2) },
+        { label: 'Unit Cost (INR)', value: (r) => r.costPrice.toFixed(2) },
         { label: 'Stock Qty', value: (r) => r.stock },
         { label: 'Low Stock Threshold', value: (r) => r.lowStockThreshold },
         { label: 'Units Sold', value: (r) => r.soldCount },
         { label: 'Status', value: (r) => r.stockStatus },
-        { label: 'Cost Value', value: (r) => r.costValue.toFixed(2) },
-        { label: 'Retail Value', value: (r) => r.retailValue.toFixed(2) },
+        { label: 'Cost Value (INR)', value: (r) => r.costValue.toFixed(2) },
+        { label: 'Retail Value (INR)', value: (r) => r.retailValue.toFixed(2) },
       ],
       invReport.rows
     );
@@ -98,13 +98,13 @@ export function AdminReportsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#0f1f3d] tracking-tight">Sales &amp; Inventory Reports</h1>
+          <h1 className="text-2xl font-extrabold text-[#09090b] tracking-tight">Sales &amp; Inventory Reports</h1>
           <p className="text-sm text-slate-500">Export real-time financial and warehouse stock availability reports.</p>
         </div>
         <button
           type="button"
           onClick={tab === 'sales' ? downloadSalesCSV : downloadInvCSV}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#0f1f3d] hover:bg-[#1e3a8a] text-white text-sm font-semibold transition cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#09090b] hover:bg-[#18181b] text-white text-sm font-semibold transition cursor-pointer"
         >
           <Download className="w-4 h-4" />
           Export CSV
@@ -116,7 +116,7 @@ export function AdminReportsPage() {
           type="button"
           onClick={() => setTab('sales')}
           className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 cursor-pointer ${
-            tab === 'sales' ? 'border-[#1e3a8a] text-[#1e3a8a]' : 'border-transparent text-slate-500'
+            tab === 'sales' ? 'border-[#18181b] text-[#18181b]' : 'border-transparent text-slate-500'
           }`}
         >
           <BarChart3 className="w-4 h-4" /> Sales Report
@@ -125,7 +125,7 @@ export function AdminReportsPage() {
           type="button"
           onClick={() => setTab('inventory')}
           className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 cursor-pointer ${
-            tab === 'inventory' ? 'border-[#1e3a8a] text-[#1e3a8a]' : 'border-transparent text-slate-500'
+            tab === 'inventory' ? 'border-[#18181b] text-[#18181b]' : 'border-transparent text-slate-500'
           }`}
         >
           <Boxes className="w-4 h-4" /> Stock Availability Report
@@ -147,7 +147,7 @@ export function AdminReportsPage() {
               <button
                 type="button"
                 onClick={() => { setStartDate(''); setEndDate(''); }}
-                className="px-3 py-2 text-xs font-semibold text-[#1e3a8a] hover:bg-blue-50 rounded-lg cursor-pointer"
+                className="px-3 py-2 text-xs font-semibold text-[#18181b] hover:bg-blue-50 rounded-lg cursor-pointer"
               >
                 Clear Dates
               </button>
@@ -157,19 +157,19 @@ export function AdminReportsPage() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white rounded-xl border border-slate-200 p-4">
               <p className="text-xs font-semibold uppercase text-slate-400">Gross Sales</p>
-              <p className="text-xl font-extrabold text-[#0f1f3d] mt-1">{formatCurrency(salesReport.summary.grossSales)}</p>
+              <p className="text-xl font-extrabold text-[#09090b] mt-1">{formatCurrency(salesReport.summary.grossSales)}</p>
             </div>
             <div className="bg-white rounded-xl border border-slate-200 p-4">
               <p className="text-xs font-semibold uppercase text-slate-400">Active Orders</p>
-              <p className="text-xl font-extrabold text-[#0f1f3d] mt-1">{salesReport.summary.completedOrders || 0}</p>
+              <p className="text-xl font-extrabold text-[#09090b] mt-1">{salesReport.summary.completedOrders || 0}</p>
             </div>
             <div className="bg-white rounded-xl border border-slate-200 p-4">
               <p className="text-xs font-semibold uppercase text-slate-400">Avg. Order Value</p>
-              <p className="text-xl font-extrabold text-[#0f1f3d] mt-1">{formatCurrency(salesReport.summary.avgOrderValue)}</p>
+              <p className="text-xl font-extrabold text-[#09090b] mt-1">{formatCurrency(salesReport.summary.avgOrderValue)}</p>
             </div>
             <div className="bg-white rounded-xl border border-slate-200 p-4">
               <p className="text-xs font-semibold uppercase text-slate-400">Units Sold</p>
-              <p className="text-xl font-extrabold text-[#0f1f3d] mt-1">{salesReport.summary.unitsSold || 0}</p>
+              <p className="text-xl font-extrabold text-[#09090b] mt-1">{salesReport.summary.unitsSold || 0}</p>
             </div>
           </div>
 
@@ -208,7 +208,7 @@ export function AdminReportsPage() {
                 onClick={() => setStockStatus(f.id)}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border cursor-pointer ${
                   stockStatus === f.id
-                    ? 'bg-[#0f1f3d] text-white border-[#0f1f3d]'
+                    ? 'bg-[#09090b] text-white border-[#09090b]'
                     : 'bg-white text-slate-600 border-slate-200'
                 }`}
               >
@@ -220,19 +220,19 @@ export function AdminReportsPage() {
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white rounded-xl border border-slate-200 p-4">
               <p className="text-xs font-semibold uppercase text-slate-400">SKUs Listed</p>
-              <p className="text-xl font-extrabold text-[#0f1f3d] mt-1">{invReport.summary.totalSkus || 0}</p>
+              <p className="text-xl font-extrabold text-[#09090b] mt-1">{invReport.summary.totalSkus || 0}</p>
             </div>
             <div className="bg-white rounded-xl border border-slate-200 p-4">
               <p className="text-xs font-semibold uppercase text-slate-400">Total Units</p>
-              <p className="text-xl font-extrabold text-[#0f1f3d] mt-1">{invReport.summary.totalUnits || 0}</p>
+              <p className="text-xl font-extrabold text-[#09090b] mt-1">{invReport.summary.totalUnits || 0}</p>
             </div>
             <div className="bg-white rounded-xl border border-slate-200 p-4">
               <p className="text-xs font-semibold uppercase text-slate-400">Cost Valuation</p>
-              <p className="text-xl font-extrabold text-[#0f1f3d] mt-1">{formatCurrency(invReport.summary.totalCostValue)}</p>
+              <p className="text-xl font-extrabold text-[#09090b] mt-1">{formatCurrency(invReport.summary.totalCostValue)}</p>
             </div>
             <div className="bg-white rounded-xl border border-slate-200 p-4">
               <p className="text-xs font-semibold uppercase text-slate-400">Retail Valuation</p>
-              <p className="text-xl font-extrabold text-[#0f1f3d] mt-1">{formatCurrency(invReport.summary.totalRetailValue)}</p>
+              <p className="text-xl font-extrabold text-[#09090b] mt-1">{formatCurrency(invReport.summary.totalRetailValue)}</p>
             </div>
           </div>
 

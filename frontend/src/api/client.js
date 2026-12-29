@@ -18,6 +18,7 @@ export async function apiFetch(endpoint, options = {}) {
   };
 
   const res = await fetch(`${API_BASE}${endpoint}`, {
+    credentials: 'same-origin',
     ...options,
     headers,
   });
@@ -37,21 +38,28 @@ export async function apiFetch(endpoint, options = {}) {
 
 export function formatCurrency(amount) {
   const num = Number(amount || 0);
-  return new Intl.NumberFormat('en-US', {
+  return new Intl.NumberFormat('en-IN', {
     style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 2,
+    currency: 'INR',
+    minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   }).format(num);
+}
+
+export function formatCompactCurrency(amount) {
+  const num = Number(amount || 0);
+  if (Math.abs(num) >= 100000) return `₹${(num / 100000).toFixed(1)}L`;
+  if (Math.abs(num) >= 1000) return `₹${(num / 1000).toFixed(0)}k`;
+  return `₹${num.toFixed(0)}`;
 }
 
 export function formatDate(dateStr, withTime = false) {
   if (!dateStr) return '—';
   const d = new Date(dateStr);
   if (Number.isNaN(d.getTime())) return '—';
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
+  return new Intl.DateTimeFormat('en-IN', {
     day: 'numeric',
+    month: 'short',
     year: 'numeric',
     ...(withTime ? { hour: 'numeric', minute: '2-digit' } : {}),
   }).format(d);

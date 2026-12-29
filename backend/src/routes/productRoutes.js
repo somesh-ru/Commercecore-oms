@@ -3,8 +3,10 @@ const { body } = require('express-validator');
 const Product = require('../models/Product');
 const Category = require('../models/Category');
 const InventoryTransaction = require('../models/InventoryTransaction');
+const Order = require('../models/Order');
 const { protect, authorize } = require('../middleware/auth');
 const { handleValidation } = require('../middleware/errorHandler');
+const { validateObjectId, escapeRegex } = require('../middleware/security');
 
 const router = express.Router();
 
@@ -28,9 +30,11 @@ router.get('/', async (req, res, next) => {
       filter.isActive = true;
     }
 
+    let searchQuery = '';
     if (search && search.trim()) {
-      const rx = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-      filter.$or = [{ name: rx }, { sku: rx }, { brand: rx }, { description: rx }, { tags: rx }];
+      searchQuery = search.trim().toLowerCase();
+      const rx = new RegExp(escapeRegex(search.trim()), 'i');
+      filter.$or = [{ name: rx }, { sku: rx }, { brand: rx }, { tags: rx }, { description: rx }];
     }
 
     if (category && category !== 'all') {
@@ -86,8 +90,26 @@ router.get('/', async (req, res, next) => {
       Product.countDocuments(filter),
     ]);
 
+    let formatted = products.map((p) => p.toJSON());
+    if (searchQuery) {
+      // Rank name, SKU, and brand matches ahead of incidental description matches
+      formatted.sort((a, b) => {
+        const score = (p) => {
+          const n = String(p.name || '').toLowerCase();
+          const s = String(p.sku || '').toLowerCase();
+          const br = String(p.brand || '').toLowerCase();
+          if (s === searchQuery || n === searchQuery) return 0;
+          if (n.includes(searchQuery)) return 1;
+          if (s.includes(searchQuery) || br.includes(searchQuery)) return 2;
+          if ((p.tags || []).some((t) => String(t).toLowerCase().includes(searchQuery))) return 3;
+          return 4;
+        };
+        return score(a) - score(b);
+      });
+    }
+
     return res.json({
-      products: products.map((p) => p.toJSON()),
+      products: formatted,
       total,
       page: pageNum,
       pages: Math.max(1, Math.ceil(total / limitNum)),
@@ -98,7 +120,7 @@ router.get('/', async (req, res, next) => {
 });
 
 // GET /api/products/:id
-router.get('/:id', async (req, res, next) => {
+router.get('/:id', validateObjectId('id'), async (req, res, next) => {
   try {
     const product = await Product.findById(req.params.id).populate('category', 'name slug icon');
     if (!product) {
@@ -178,6 +200,7 @@ router.put(
   '/:id',
   protect,
   authorize('admin'),
+  validateObjectId('id'),
   [
     body('name').optional().trim().isLength({ min: 2, max: 120 }),
     body('price').optional().isFloat({ gt: 0 }).withMessage('Price must be greater than 0.'),
@@ -252,14 +275,35 @@ router.put(
   }
 );
 
-// DELETE /api/products/:id (Admin)
-router.delete('/:id', protect, authorize('admin'), async (req, res, next) => {
+// DELETE /api/products/:id (Admin) — soft-deletes by default to preserve order history
+router.delete('/:id', protect, authorize('admin'), validateObjectId('id'), async (req, res, next) => {
   try {
-    const product = await Product.findByIdAndDelete(req.params.id);
+    const product = await Product.findById(req.params.id);
     if (!product) {
       return res.status(404).json({ message: 'Product not found.' });
     }
-    return res.json({ message: 'Product deleted successfully.' });
+    const wantPermanent = req.query.permanent === 'true';
+    if (wantPermanent) {
+      const referencedInOrders = await Order.exists({ 'items.product': product._id });
+      if (referencedInOrders) {
+        product.isActive = false;
+        await product.save();
+        return res.json({
+          message: 'Product is linked to historical orders, so it was archived instead of permanently deleted.',
+          archived: true,
+          product: product.toJSON(),
+        });
+      }
+      await Product.findByIdAndDelete(product._id);
+      return res.json({ message: 'Product permanently deleted.', archived: false });
+    }
+    product.isActive = false;
+    await product.save();
+    return res.json({
+      message: `${product.name} archived from storefront (order history preserved).`,
+      archived: true,
+      product: product.toJSON(),
+    });
   } catch (err) {
     return next(err);
   }

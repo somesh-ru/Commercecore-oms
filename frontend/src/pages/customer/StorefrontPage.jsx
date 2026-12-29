@@ -10,6 +10,9 @@ import {
   RefreshCw,
   AlertTriangle,
   PackageX,
+  Shirt,
+  Smartphone,
+  ArrowUpRight,
 } from 'lucide-react';
 import { apiFetch, formatCurrency } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
@@ -17,6 +20,7 @@ import { useCart } from '../../context/CartContext';
 import { useToast } from '../../context/ToastContext';
 import { ProductImage } from '../../components/ProductImage';
 import { StatusBadge } from '../../components/StatusBadge';
+import { SkeletonGrid } from '../../components/MotionPrimitives';
 
 export function StorefrontPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -29,6 +33,20 @@ export function StorefrontPage() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [addingId, setAddingId] = useState('');
+  const [recentlyViewed, setRecentlyViewed] = useState([]);
+  const [recommended, setRecommended] = useState([]);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('cc_recently_viewed') || '[]');
+      if (Array.isArray(saved)) setRecentlyViewed(saved.slice(0, 4));
+    } catch {
+      // ignore storage errors
+    }
+    apiFetch('/intelligence/recommendations?limit=4')
+      .then((d) => setRecommended(d.personalized || []))
+      .catch(() => {});
+  }, [isAuthenticated]);
 
   const [search, setSearch] = useState(searchParams.get('search') || '');
   const [selectedCategory, setSelectedCategory] = useState(searchParams.get('category') || 'all');
@@ -80,12 +98,18 @@ export function StorefrontPage() {
       toast.warning('Switch to a customer account to place orders.');
       return;
     }
-    setAddingId(product._id);
+    const productId = product?._id || product?.id;
+    setAddingId(productId);
     try {
-      const res = await addItem(product._id, 1);
+      const res = await addItem(productId, 1);
       toast.success(res.message);
     } catch (err) {
-      toast.error(err.message);
+      if (err.status === 401) {
+        toast.info('Your session expired. Please sign in again.');
+        navigate('/login', { state: { from: '/' } });
+      } else {
+        toast.error(err.message);
+      }
     } finally {
       setAddingId('');
     }
@@ -102,28 +126,85 @@ export function StorefrontPage() {
 
   return (
     <div className="space-y-6">
-      {/* Compact Professional Hero Banner */}
-      <section className="rounded-2xl bg-gradient-to-r from-[#0f1f3d] via-[#172e59] to-[#1e3a8a] text-white px-6 sm:px-9 py-8 sm:py-10 shadow-sm relative overflow-hidden">
+      {/* Minimal Editorial White Hero */}
+      <section className="rounded-3xl bg-white border border-zinc-200/80 px-6 sm:px-10 py-9 sm:py-12 shadow-[0_1px_3px_rgba(9,9,11,0.03)] relative overflow-hidden">
         <div className="max-w-2xl relative z-10">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-[11px] font-semibold uppercase tracking-wider mb-3">
-            Live Inventory Sync Enabled
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-100 border border-zinc-200/80 text-zinc-700 text-[11px] font-semibold uppercase tracking-wider mb-4">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+            Pan-India Live Inventory Sync
           </span>
-          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
-            Enterprise Quality Essentials, Ready to Ship.
+          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-zinc-950 leading-[1.08]">
+            Curated essentials,
+            <span className="text-zinc-400"> ready to ship.</span>
           </h1>
-          <p className="text-sm sm:text-base text-slate-200 mt-2.5 max-w-xl">
-            Browse real-time stock availability across electronics, workspace gear, kitchen appliances, apparel, and fitness essentials.
+          <p className="text-sm sm:text-base text-zinc-500 mt-3 max-w-xl leading-relaxed">
+            Real-time stock availability across electronics, workspace gear, kitchen appliances, apparel, and fitness essentials.
           </p>
-          <div className="mt-5 flex flex-wrap gap-5 text-xs font-medium text-slate-200">
-            <span className="flex items-center gap-1.5"><Truck className="w-4 h-4 text-amber-300" /> Free shipping over $150</span>
-            <span className="flex items-center gap-1.5"><ShieldCheck className="w-4 h-4 text-emerald-300" /> Instant payment verification</span>
-            <span className="flex items-center gap-1.5"><RefreshCw className="w-4 h-4 text-sky-300" /> Real-time stock reservation</span>
+          <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2.5 text-xs font-medium text-zinc-600">
+            <span className="flex items-center gap-1.5"><Truck className="w-4 h-4 text-zinc-900" /> Free shipping over ₹2,999</span>
+            <span className="flex items-center gap-1.5"><ShieldCheck className="w-4 h-4 text-zinc-900" /> UPI, Cards, NetBanking &amp; COD</span>
+            <span className="flex items-center gap-1.5"><RefreshCw className="w-4 h-4 text-zinc-900" /> Atomic stock reservation</span>
           </div>
         </div>
         <div
           aria-hidden="true"
-          className="absolute -right-16 -top-16 w-72 h-72 rounded-full bg-blue-400/15 blur-3xl pointer-events-none"
+          className="absolute -right-24 -top-24 w-80 h-80 rounded-full bg-zinc-100 blur-3xl pointer-events-none"
         />
+      </section>
+
+      {/* Featured Collections: Fashion & Dresses + Smartphones */}
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <button
+          type="button"
+          onClick={() => {
+            const fashionCat = categories.find((c) => c.slug === 'fashion-apparel');
+            if (fashionCat) setSelectedCategory(fashionCat._id);
+            else setSearch('dress');
+          }}
+          className="group text-left rounded-2xl bg-white border border-zinc-200/80 hover:border-zinc-400 p-5 sm:p-6 flex items-center justify-between gap-4 transition-all shadow-[0_1px_2px_rgba(9,9,11,0.03)] cursor-pointer"
+        >
+          <div className="space-y-1.5">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              <Shirt className="w-3.5 h-3.5 text-zinc-900" />
+              Fashion Store
+            </span>
+            <h2 className="text-lg font-bold text-zinc-950 tracking-tight">
+              Dresses, Ethnic &amp; Apparel
+            </h2>
+            <p className="text-xs text-zinc-500">
+              Cotton midi dresses, Anarkali kurtas, wrap dresses, shirts &amp; more from ₹1,899
+            </p>
+          </div>
+          <div className="w-11 h-11 rounded-xl bg-zinc-100 group-hover:bg-zinc-950 group-hover:text-white text-zinc-700 flex items-center justify-center shrink-0 transition-colors">
+            <ArrowUpRight className="w-5 h-5" />
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            const phoneCat = categories.find((c) => c.slug === 'smartphones-mobiles');
+            if (phoneCat) setSelectedCategory(phoneCat._id);
+            else setSearch('phone');
+          }}
+          className="group text-left rounded-2xl bg-white border border-zinc-200/80 hover:border-zinc-400 p-5 sm:p-6 flex items-center justify-between gap-4 transition-all shadow-[0_1px_2px_rgba(9,9,11,0.03)] cursor-pointer"
+        >
+          <div className="space-y-1.5">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              <Smartphone className="w-3.5 h-3.5 text-zinc-900" />
+              Mobiles &amp; Tech
+            </span>
+            <h2 className="text-lg font-bold text-zinc-950 tracking-tight">
+              5G Smartphones &amp; Phones
+            </h2>
+            <p className="text-xs text-zinc-500">
+              Flagship OLED, camera &amp; value 5G mobiles starting from ₹18,999
+            </p>
+          </div>
+          <div className="w-11 h-11 rounded-xl bg-zinc-100 group-hover:bg-zinc-950 group-hover:text-white text-zinc-700 flex items-center justify-center shrink-0 transition-colors">
+            <ArrowUpRight className="w-5 h-5" />
+          </div>
+        </button>
       </section>
 
       {/* Category Pills */}
@@ -133,8 +214,8 @@ export function StorefrontPage() {
           onClick={() => setSelectedCategory('all')}
           className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer border ${
             selectedCategory === 'all'
-              ? 'bg-[#0f1f3d] text-white border-[#0f1f3d]'
-              : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+              ? 'bg-zinc-950 text-white border-zinc-950'
+              : 'bg-white text-zinc-700 border-zinc-200 hover:border-zinc-400'
           }`}
         >
           All Categories
@@ -146,8 +227,8 @@ export function StorefrontPage() {
             onClick={() => setSelectedCategory(cat._id)}
             className={`px-4 py-2 rounded-full text-xs sm:text-sm font-semibold whitespace-nowrap transition cursor-pointer border ${
               selectedCategory === cat._id
-                ? 'bg-[#0f1f3d] text-white border-[#0f1f3d]'
-                : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
+                ? 'bg-zinc-950 text-white border-zinc-950'
+                : 'bg-white text-zinc-700 border-zinc-200 hover:border-zinc-400'
             }`}
           >
             {cat.name}
@@ -195,9 +276,10 @@ export function StorefrontPage() {
             className="cc-input w-auto py-1.5 text-xs font-medium"
           >
             <option value="">Any Price</option>
-            <option value="75">Under $75</option>
-            <option value="150">Under $150</option>
-            <option value="300">Under $300</option>
+            <option value="5000">Under ₹5,000</option>
+            <option value="15000">Under ₹15,000</option>
+            <option value="35000">Under ₹35,000</option>
+            <option value="75000">Under ₹75,000</option>
           </select>
 
           <select
@@ -217,7 +299,7 @@ export function StorefrontPage() {
             <button
               type="button"
               onClick={resetFilters}
-              className="px-2.5 py-1.5 text-xs font-semibold text-[#1e3a8a] hover:bg-blue-50 rounded-lg cursor-pointer"
+              className="px-2.5 py-1.5 text-xs font-semibold text-[#18181b] hover:bg-blue-50 rounded-lg cursor-pointer"
             >
               Reset
             </button>
@@ -228,34 +310,22 @@ export function StorefrontPage() {
       {/* Results count */}
       <div className="flex items-center justify-between text-xs text-slate-500">
         <p>
-          Showing <span className="font-semibold text-[#0f1f3d]">{products.length}</span> product(s)
+          Showing <span className="font-semibold text-[#09090b]">{products.length}</span> product(s)
         </p>
       </div>
 
       {/* Product Grid */}
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="bg-white rounded-xl border border-slate-200 overflow-hidden animate-pulse">
-              <div className="h-48 bg-slate-200" />
-              <div className="p-4 space-y-2.5">
-                <div className="h-3 bg-slate-200 rounded w-1/3" />
-                <div className="h-4 bg-slate-200 rounded w-4/5" />
-                <div className="h-5 bg-slate-200 rounded w-1/3 mt-3" />
-                <div className="h-9 bg-slate-200 rounded mt-3" />
-              </div>
-            </div>
-          ))}
-        </div>
+        <SkeletonGrid count={8} />
       ) : products.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 py-16 px-4 text-center">
           <PackageX className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-          <h2 className="text-lg font-bold text-[#0f1f3d]">No products match your filters</h2>
+          <h2 className="text-lg font-bold text-[#09090b]">No products match your filters</h2>
           <p className="text-sm text-slate-500 mt-1">Try adjusting your search keywords or resetting filters.</p>
           <button
             type="button"
             onClick={resetFilters}
-            className="mt-4 px-4 py-2 rounded-lg bg-[#1e3a8a] text-white text-sm font-semibold hover:bg-[#172e59] cursor-pointer"
+            className="mt-4 px-4 py-2 rounded-lg bg-[#18181b] text-white text-sm font-semibold hover:bg-[#27272a] cursor-pointer"
           >
             Show All Products
           </button>
@@ -304,7 +374,7 @@ export function StorefrontPage() {
 
                   <Link
                     to={`/products/${product._id}`}
-                    className="font-semibold text-sm text-[#0f1f3d] leading-snug line-clamp-2 hover:text-[#1e3a8a] transition"
+                    className="font-semibold text-sm text-[#09090b] leading-snug line-clamp-2 hover:text-[#18181b] transition"
                   >
                     {product.name}
                   </Link>
@@ -313,7 +383,7 @@ export function StorefrontPage() {
 
                   <div className="mt-auto pt-3">
                     <div className="flex items-baseline gap-2 mb-1.5">
-                      <span className="text-lg font-extrabold text-[#0f1f3d]">
+                      <span className="text-lg font-extrabold text-[#09090b]">
                         {formatCurrency(product.price)}
                       </span>
                       {product.compareAtPrice && product.compareAtPrice > product.price && (
@@ -340,10 +410,10 @@ export function StorefrontPage() {
                       type="button"
                       disabled={isOutOfStock || addingId === product._id}
                       onClick={() => handleAddToCart(product)}
-                      className={`w-full flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs font-semibold transition ${
+                      className={`w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-semibold transition-colors ${
                         isOutOfStock
-                          ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                          : 'bg-[#0f1f3d] hover:bg-[#1e3a8a] text-white cursor-pointer'
+                          ? 'bg-zinc-100 text-zinc-400 cursor-not-allowed'
+                          : 'bg-zinc-950 hover:bg-zinc-800 text-white cursor-pointer'
                       }`}
                     >
                       <ShoppingCart className="w-3.5 h-3.5" />
@@ -359,6 +429,53 @@ export function StorefrontPage() {
             );
           })}
         </div>
+      )}
+
+      {/* Recommended for You */}
+      {recommended.length > 0 && !search && selectedCategory === 'all' && (
+        <section className="pt-6 space-y-3 border-t border-zinc-200/80">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold text-zinc-950 tracking-tight">Recommended for You</h2>
+            <span className="text-[11px] font-medium text-zinc-500 uppercase tracking-wider">Smart Picks</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {recommended.map((rp) => (
+              <Link
+                key={rp._id}
+                to={`/products/${rp._id}`}
+                className="flex items-center gap-3 bg-white rounded-2xl border border-zinc-200/80 hover:border-zinc-400 p-3 transition-colors"
+              >
+                <ProductImage src={rp.imageUrl} alt={rp.name} className="w-14 h-14 rounded-xl object-cover shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-zinc-950 truncate">{rp.name}</p>
+                  <p className="text-xs font-bold text-zinc-700 mt-0.5">{formatCurrency(rp.price)}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Recently Viewed */}
+      {recentlyViewed.length > 0 && (
+        <section className="pt-4 space-y-3">
+          <h2 className="text-lg font-bold text-zinc-950 tracking-tight">Recently Viewed</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {recentlyViewed.map((rp) => (
+              <Link
+                key={rp._id}
+                to={`/products/${rp._id}`}
+                className="flex items-center gap-3 bg-white rounded-2xl border border-zinc-200/80 hover:border-zinc-400 p-3 transition-colors"
+              >
+                <ProductImage src={rp.imageUrl} alt={rp.name} className="w-14 h-14 rounded-xl object-cover shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-zinc-950 truncate">{rp.name}</p>
+                  <p className="text-xs font-bold text-zinc-700 mt-0.5">{formatCurrency(rp.price)}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
       )}
     </div>
   );

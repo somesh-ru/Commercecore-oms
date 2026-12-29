@@ -154,13 +154,13 @@ export function AdminProductsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#0f1f3d] tracking-tight">Product Catalog</h1>
+          <h1 className="text-2xl font-extrabold text-[#09090b] tracking-tight">Product Catalog</h1>
           <p className="text-sm text-slate-500">Add, edit, price, and monitor SKU availability across your storefront.</p>
         </div>
         <button
           type="button"
           onClick={openCreate}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#1e3a8a] hover:bg-[#172e59] text-white text-sm font-semibold transition cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#18181b] hover:bg-[#27272a] text-white text-sm font-semibold transition cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           Add Product
@@ -208,7 +208,7 @@ export function AdminProductsPage() {
                   <div className="flex items-center gap-3 min-w-[200px]">
                     <ProductImage src={p.imageUrl} alt={p.name} className="w-10 h-10 rounded-lg object-cover shrink-0" />
                     <div className="min-w-0">
-                      <p className="font-semibold text-[#0f1f3d] truncate max-w-[240px]">{p.name}</p>
+                      <p className="font-semibold text-[#09090b] truncate max-w-[240px]">{p.name}</p>
                       <p className="text-xs text-slate-400 font-mono">{p.sku}</p>
                     </div>
                   </div>
@@ -219,14 +219,14 @@ export function AdminProductsPage() {
                 key: 'price',
                 label: 'Price',
                 align: 'right',
-                render: (p) => <span className="font-bold text-[#0f1f3d]">{formatCurrency(p.price)}</span>,
+                render: (p) => <span className="font-bold text-[#09090b]">{formatCurrency(p.price)}</span>,
               },
               {
                 key: 'stock',
                 label: 'Stock',
                 align: 'center',
                 render: (p) => (
-                  <span className={`font-bold ${p.stock === 0 ? 'text-rose-600' : p.stock <= p.lowStockThreshold ? 'text-amber-700' : 'text-[#0f1f3d]'}`}>
+                  <span className={`font-bold ${p.stock === 0 ? 'text-rose-600' : p.stock <= p.lowStockThreshold ? 'text-amber-700' : 'text-[#09090b]'}`}>
                     {p.stock}
                   </span>
                 ),
@@ -253,7 +253,7 @@ export function AdminProductsPage() {
                       type="button"
                       onClick={() => openEdit(p)}
                       aria-label={`Edit ${p.name}`}
-                      className="p-1.5 rounded-lg text-slate-600 hover:bg-blue-50 hover:text-[#1e3a8a] transition cursor-pointer"
+                      className="p-1.5 rounded-lg text-slate-600 hover:bg-blue-50 hover:text-[#18181b] transition cursor-pointer"
                     >
                       <Pencil className="w-4 h-4" />
                     </button>
@@ -337,7 +337,7 @@ export function AdminProductsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Sale Price ($) *</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Sale Price (₹) *</label>
               <input
                 type="number"
                 step="0.01"
@@ -349,7 +349,7 @@ export function AdminProductsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Compare-at Price ($)</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Compare-at Price (₹)</label>
               <input
                 type="number"
                 step="0.01"
@@ -360,7 +360,7 @@ export function AdminProductsPage() {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Cost Price ($)</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Cost Price (₹)</label>
               <input
                 type="number"
                 step="0.01"
@@ -427,7 +427,7 @@ export function AdminProductsPage() {
             <button
               type="submit"
               disabled={saving}
-              className="px-5 py-2 rounded-lg bg-[#1e3a8a] hover:bg-[#172e59] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+              className="px-5 py-2 rounded-lg bg-[#18181b] hover:bg-[#27272a] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
             >
               {saving ? 'Saving...' : editing ? 'Save Changes' : 'Create Product'}
             </button>

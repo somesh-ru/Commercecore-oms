@@ -58,18 +58,18 @@ export function OrdersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-extrabold text-[#0f1f3d] tracking-tight">My Orders</h1>
+        <h1 className="text-2xl font-extrabold text-[#09090b] tracking-tight">My Orders</h1>
         <p className="text-sm text-slate-500">Review order history, payment receipts, and live fulfillment progress.</p>
       </div>
 
       {orders.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 py-16 px-4 text-center">
           <PackageCheck className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-          <h2 className="text-lg font-bold text-[#0f1f3d]">No orders placed yet</h2>
+          <h2 className="text-lg font-bold text-[#09090b]">No orders placed yet</h2>
           <p className="text-sm text-slate-500 mt-1">Once you complete checkout, your orders will appear here.</p>
           <Link
             to="/"
-            className="inline-flex items-center gap-1.5 mt-4 px-5 py-2.5 rounded-lg bg-[#1e3a8a] text-white text-sm font-semibold"
+            className="inline-flex items-center gap-1.5 mt-4 px-5 py-2.5 rounded-lg bg-[#18181b] text-white text-sm font-semibold"
           >
             Start Shopping <ArrowRight className="w-4 h-4" />
           </Link>
@@ -82,7 +82,7 @@ export function OrdersPage() {
                 <div className="flex flex-wrap items-center gap-5 text-xs">
                   <div>
                     <span className="text-slate-400 uppercase font-semibold block">Order #</span>
-                    <span className="font-mono font-bold text-[#0f1f3d]">{order.orderNumber}</span>
+                    <span className="font-mono font-bold text-[#09090b]">{order.orderNumber}</span>
                   </div>
                   <div>
                     <span className="text-slate-400 uppercase font-semibold block">Placed</span>
@@ -90,7 +90,7 @@ export function OrdersPage() {
                   </div>
                   <div>
                     <span className="text-slate-400 uppercase font-semibold block">Total</span>
-                    <span className="font-bold text-[#0f1f3d]">{formatCurrency(order.totalAmount)}</span>
+                    <span className="font-bold text-[#09090b]">{formatCurrency(order.totalAmount)}</span>
                   </div>
                   <div>
                     <span className="text-slate-400 uppercase font-semibold block">Payment</span>
@@ -104,7 +104,7 @@ export function OrdersPage() {
                 <div className="space-y-1.5">
                   {order.items.map((it, idx) => (
                     <p key={idx} className="text-sm text-slate-700">
-                      <span className="font-semibold text-[#0f1f3d]">{it.quantity}&times;</span> {it.name}{' '}
+                      <span className="font-semibold text-[#09090b]">{it.quantity}&times;</span> {it.name}{' '}
                       <span className="text-xs text-slate-400 font-mono">({it.sku})</span>
                     </p>
                   ))}
@@ -118,7 +118,7 @@ export function OrdersPage() {
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <Link
                     to={`/track/${order.orderNumber}`}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0f1f3d] hover:bg-[#1e3a8a] text-white text-xs font-semibold transition"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#09090b] hover:bg-[#18181b] text-white text-xs font-semibold transition"
                   >
                     <Truck className="w-3.5 h-3.5" />
                     Track Order

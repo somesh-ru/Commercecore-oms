@@ -56,11 +56,11 @@ export function CartPage() {
     return (
       <div className="bg-white rounded-2xl border border-slate-200 py-16 px-4 text-center">
         <ShoppingCart className="w-14 h-14 text-slate-300 mx-auto mb-3" />
-        <h1 className="text-xl font-bold text-[#0f1f3d]">Your shopping cart is empty</h1>
+        <h1 className="text-xl font-bold text-[#09090b]">Your shopping cart is empty</h1>
         <p className="text-sm text-slate-500 mt-1">Explore our catalog to add in-stock products.</p>
         <Link
           to="/"
-          className="inline-flex items-center gap-2 mt-5 px-5 py-2.5 rounded-lg bg-[#1e3a8a] hover:bg-[#172e59] text-white text-sm font-semibold transition"
+          className="inline-flex items-center gap-2 mt-5 px-5 py-2.5 rounded-lg bg-[#18181b] hover:bg-[#27272a] text-white text-sm font-semibold transition"
         >
           Browse Products
           <ArrowRight className="w-4 h-4" />
@@ -73,7 +73,7 @@ export function CartPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-extrabold text-[#0f1f3d] tracking-tight">Shopping Cart</h1>
+          <h1 className="text-2xl font-extrabold text-[#09090b] tracking-tight">Shopping Cart</h1>
           <p className="text-sm text-slate-500">{cart.itemCount} item(s) ready for checkout</p>
         </div>
         <button
@@ -111,7 +111,7 @@ export function CartPage() {
                   <div className="min-w-0">
                     <Link
                       to={`/products/${product._id}`}
-                      className="font-semibold text-sm sm:text-base text-[#0f1f3d] hover:text-[#1e3a8a] line-clamp-2"
+                      className="font-semibold text-sm sm:text-base text-[#09090b] hover:text-[#18181b] line-clamp-2"
                     >
                       {product.name}
                     </Link>
@@ -119,7 +119,7 @@ export function CartPage() {
                       {product.category?.name} &bull; <span className="font-mono">{product.sku}</span>
                     </p>
                   </div>
-                  <p className="text-base font-extrabold text-[#0f1f3d] shrink-0">
+                  <p className="text-base font-extrabold text-[#09090b] shrink-0">
                     {formatCurrency(subtotal)}
                   </p>
                 </div>
@@ -143,7 +143,7 @@ export function CartPage() {
                     >
                       <Minus className="w-4 h-4" />
                     </button>
-                    <span className="w-10 text-center text-sm font-bold text-[#0f1f3d]">{quantity}</span>
+                    <span className="w-10 text-center text-sm font-bold text-[#09090b]">{quantity}</span>
                     <button
                       type="button"
                       aria-label="Increase quantity"
@@ -177,15 +177,15 @@ export function CartPage() {
 
         {/* Order Summary */}
         <aside className="bg-white rounded-2xl border border-slate-200 p-6 sticky top-24 space-y-4">
-          <h2 className="text-base font-bold text-[#0f1f3d]">Order Summary</h2>
+          <h2 className="text-base font-bold text-[#09090b]">Order Summary</h2>
           <div className="space-y-2.5 text-sm">
             <div className="flex justify-between text-slate-600">
-              <span>Subtotal ({cart.itemCount} items)</span>
-              <span className="font-medium text-[#0f1f3d]">{formatCurrency(cart.subtotal)}</span>
+              <span>Subtotal ({cart.itemCount} {cart.itemCount === 1 ? 'item' : 'items'})</span>
+              <span className="font-medium text-[#09090b]">{formatCurrency(cart.subtotal)}</span>
             </div>
             <div className="flex justify-between text-slate-600">
               <span>Shipping</span>
-              <span className="font-medium text-[#0f1f3d]">
+              <span className="font-medium text-[#09090b]">
                 {cart.shippingCost === 0 ? (
                   <span className="text-emerald-700 font-semibold">FREE</span>
                 ) : (
@@ -194,18 +194,18 @@ export function CartPage() {
               </span>
             </div>
             <div className="flex justify-between text-slate-600">
-              <span>Estimated Tax (8%)</span>
-              <span className="font-medium text-[#0f1f3d]">{formatCurrency(cart.tax)}</span>
+              <span>Estimated GST (18%)</span>
+              <span className="font-medium text-[#09090b]">{formatCurrency(cart.tax)}</span>
             </div>
-            <div className="pt-3 border-t border-slate-200 flex justify-between text-base font-extrabold text-[#0f1f3d]">
+            <div className="pt-3 border-t border-slate-200 flex justify-between text-base font-extrabold text-[#09090b]">
               <span>Total</span>
               <span>{formatCurrency(cart.totalAmount)}</span>
             </div>
           </div>
 
-          {cart.subtotal > 0 && cart.subtotal < 150 && (
+          {cart.subtotal > 0 && cart.subtotal < 2999 && (
             <p className="text-xs text-slate-500 bg-slate-50 rounded-lg px-3 py-2 border border-slate-100">
-              Add <span className="font-semibold text-[#0f1f3d]">{formatCurrency(150 - cart.subtotal)}</span> more for free shipping.
+              Add <span className="font-semibold text-[#09090b]">{formatCurrency(2999 - cart.subtotal)}</span> more for free shipping.
             </p>
           )}
 
@@ -213,13 +213,13 @@ export function CartPage() {
             type="button"
             disabled={cart.hasStockIssue}
             onClick={() => navigate('/checkout')}
-            className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#1e3a8a] hover:bg-[#172e59] text-white text-sm font-semibold transition cursor-pointer disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed"
+            className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-[#18181b] hover:bg-[#27272a] text-white text-sm font-semibold transition cursor-pointer disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed"
           >
             Proceed to Checkout
             <ArrowRight className="w-4 h-4" />
           </button>
 
-          <Link to="/" className="block text-center text-xs font-semibold text-slate-500 hover:text-[#0f1f3d]">
+          <Link to="/" className="block text-center text-xs font-semibold text-slate-500 hover:text-[#09090b]">
             Continue shopping
           </Link>
         </aside>

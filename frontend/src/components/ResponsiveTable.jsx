@@ -53,7 +53,7 @@ export function ResponsiveTable({
                     <th
                       key={col.key}
                       scope="row"
-                      className={`px-4 py-3.5 text-sm text-[#0f1f3d] border-b border-slate-100 ${alignClass}`}
+                      className={`px-4 py-3.5 text-sm text-[#09090b] border-b border-slate-100 ${alignClass}`}
                     >
                       {content}
                     </th>

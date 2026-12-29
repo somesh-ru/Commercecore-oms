@@ -2,6 +2,7 @@ const express = require('express');
 const User = require('../models/User');
 const Order = require('../models/Order');
 const { protect, authorize } = require('../middleware/auth');
+const { validateObjectId, escapeRegex } = require('../middleware/security');
 
 const router = express.Router();
 
@@ -13,11 +14,11 @@ router.get('/', async (req, res, next) => {
     const { search } = req.query;
     const filter = { role: 'customer' };
     if (search && search.trim()) {
-      const rx = new RegExp(search.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      const rx = new RegExp(escapeRegex(search.trim()), 'i');
       filter.$or = [{ name: rx }, { email: rx }, { phone: rx }];
     }
 
-    const customers = await User.find(filter).sort({ createdAt: -1 }).lean();
+    const customers = await User.find(filter).select('-password').sort({ createdAt: -1 }).lean();
 
     const stats = await Order.aggregate([
       {
@@ -51,9 +52,9 @@ router.get('/', async (req, res, next) => {
 });
 
 // GET /api/customers/:id
-router.get('/:id', async (req, res, next) => {
+router.get('/:id', validateObjectId('id'), async (req, res, next) => {
   try {
-    const customer = await User.findById(req.params.id).lean();
+    const customer = await User.findById(req.params.id).select('-password').lean();
     if (!customer || customer.role !== 'customer') {
       return res.status(404).json({ message: 'Customer not found.' });
     }
@@ -65,7 +66,7 @@ router.get('/:id', async (req, res, next) => {
 });
 
 // PATCH /api/customers/:id/status
-router.patch('/:id/status', async (req, res, next) => {
+router.patch('/:id/status', validateObjectId('id'), async (req, res, next) => {
   try {
     const customer = await User.findById(req.params.id);
     if (!customer || customer.role !== 'customer') {

@@ -48,6 +48,14 @@ const orderSchema = new mongoose.Schema(
       unique: true,
       trim: true,
     },
+    idempotencyKey: {
+      type: String,
+      trim: true,
+      sparse: true,
+      unique: true,
+    },
+    discountAmount: { type: Number, min: 0, default: 0 },
+    couponCode: { type: String, trim: true, default: '' },
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
@@ -83,7 +91,7 @@ const orderSchema = new mongoose.Schema(
       city: { type: String, required: true, trim: true },
       state: { type: String, required: true, trim: true },
       postalCode: { type: String, required: true, trim: true },
-      country: { type: String, default: 'United States', trim: true },
+      country: { type: String, default: 'India', trim: true },
     },
     trackingNumber: {
       type: String,
@@ -114,6 +122,7 @@ const orderSchema = new mongoose.Schema(
 
 orderSchema.index({ user: 1, createdAt: -1 });
 orderSchema.index({ status: 1, createdAt: -1 });
+orderSchema.index({ user: 1, idempotencyKey: 1 });
 
 module.exports = mongoose.model('Order', orderSchema);
 module.exports.ORDER_STATUSES = ORDER_STATUSES;

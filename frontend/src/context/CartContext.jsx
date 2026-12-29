@@ -18,18 +18,24 @@ export function CartProvider({ children }) {
   const { isAuthenticated, isAdmin } = useAuth();
   const [cart, setCart] = useState(EMPTY_CART);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const fetchCart = useCallback(async () => {
     if (!isAuthenticated || isAdmin) {
       setCart(EMPTY_CART);
+      setError('');
       return;
     }
     setLoading(true);
+    setError('');
     try {
       const data = await apiFetch('/cart');
       setCart(data.cart || EMPTY_CART);
-    } catch {
+    } catch (err) {
       setCart(EMPTY_CART);
+      if (err.status !== 401) {
+        setError(err.message || 'Could not load cart.');
+      }
     } finally {
       setLoading(false);
     }
@@ -40,11 +46,14 @@ export function CartProvider({ children }) {
   }, [fetchCart]);
 
   const addItem = async (productId, quantity = 1) => {
+    if (!productId) {
+      throw new Error('Unable to add item: invalid product identifier.');
+    }
     const data = await apiFetch('/cart/items', {
       method: 'POST',
       body: JSON.stringify({ productId, quantity }),
     });
-    setCart(data.cart);
+    setCart(data.cart || EMPTY_CART);
     return data;
   };
 
@@ -76,6 +85,7 @@ export function CartProvider({ children }) {
       value={{
         cart,
         loading,
+        error,
         fetchCart,
         addItem,
         updateItemQuantity,

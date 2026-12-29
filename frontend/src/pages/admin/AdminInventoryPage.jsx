@@ -83,7 +83,7 @@ export function AdminInventoryPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-extrabold text-[#0f1f3d] tracking-tight">Inventory Management</h1>
+        <h1 className="text-2xl font-extrabold text-[#09090b] tracking-tight">Inventory Management</h1>
         <p className="text-sm text-slate-500">Monitor stock levels, clear low-stock alerts, adjust quantities, and audit every movement.</p>
       </div>
 
@@ -91,12 +91,12 @@ export function AdminInventoryPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           <div className="bg-white rounded-xl border border-slate-200 p-4">
             <p className="text-xs font-semibold uppercase text-slate-500">Total Units in Stock</p>
-            <p className="text-2xl font-extrabold text-[#0f1f3d] mt-1">{summary.totalUnits}</p>
+            <p className="text-2xl font-extrabold text-[#09090b] mt-1">{summary.totalUnits}</p>
             <p className="text-xs text-slate-400 mt-1">Across {summary.totalProducts} SKUs</p>
           </div>
           <div className="bg-white rounded-xl border border-slate-200 p-4">
             <p className="text-xs font-semibold uppercase text-slate-500">Retail Stock Value</p>
-            <p className="text-2xl font-extrabold text-[#0f1f3d] mt-1">{formatCurrency(summary.retailValue)}</p>
+            <p className="text-2xl font-extrabold text-[#09090b] mt-1">{formatCurrency(summary.retailValue)}</p>
             <p className="text-xs text-slate-400 mt-1">Cost basis: {formatCurrency(summary.totalInventoryValue)}</p>
           </div>
           <div className="bg-amber-50 rounded-xl border border-amber-200 p-4">
@@ -121,8 +121,8 @@ export function AdminInventoryPage() {
           onClick={() => setTab('levels')}
           className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition cursor-pointer ${
             tab === 'levels'
-              ? 'border-[#1e3a8a] text-[#1e3a8a]'
-              : 'border-transparent text-slate-500 hover:text-[#0f1f3d]'
+              ? 'border-[#18181b] text-[#18181b]'
+              : 'border-transparent text-slate-500 hover:text-[#09090b]'
           }`}
         >
           <Boxes className="w-4 h-4" /> Stock Levels
@@ -132,8 +132,8 @@ export function AdminInventoryPage() {
           onClick={() => setTab('history')}
           className={`flex items-center gap-2 px-4 py-2.5 text-sm font-semibold border-b-2 transition cursor-pointer ${
             tab === 'history'
-              ? 'border-[#1e3a8a] text-[#1e3a8a]'
-              : 'border-transparent text-slate-500 hover:text-[#0f1f3d]'
+              ? 'border-[#18181b] text-[#18181b]'
+              : 'border-transparent text-slate-500 hover:text-[#09090b]'
           }`}
         >
           <History className="w-4 h-4" /> Transaction History
@@ -154,7 +154,7 @@ export function AdminInventoryPage() {
                   label: 'Product',
                   render: (p) => (
                     <div>
-                      <p className="font-semibold text-[#0f1f3d]">{p.name}</p>
+                      <p className="font-semibold text-[#09090b]">{p.name}</p>
                       <p className="text-xs text-slate-400 font-mono">{p.sku}</p>
                     </div>
                   ),
@@ -165,7 +165,7 @@ export function AdminInventoryPage() {
                   label: 'Available',
                   align: 'center',
                   render: (p) => (
-                    <span className={`text-base font-extrabold ${p.stock === 0 ? 'text-rose-600' : p.stock <= p.lowStockThreshold ? 'text-amber-700' : 'text-[#0f1f3d]'}`}>
+                    <span className={`text-base font-extrabold ${p.stock === 0 ? 'text-rose-600' : p.stock <= p.lowStockThreshold ? 'text-amber-700' : 'text-[#09090b]'}`}>
                       {p.stock}
                     </span>
                   ),
@@ -196,7 +196,7 @@ export function AdminInventoryPage() {
                     <button
                       type="button"
                       onClick={() => openAdjust(p, 'restock')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0f1f3d] hover:bg-[#1e3a8a] text-white text-xs font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#09090b] hover:bg-[#18181b] text-white text-xs font-semibold cursor-pointer"
                     >
                       <ArrowUpDown className="w-3.5 h-3.5" />
                       Adjust Stock
@@ -224,7 +224,7 @@ export function AdminInventoryPage() {
                 onClick={() => setTxnFilter(f.id)}
                 className={`px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer ${
                   txnFilter === f.id
-                    ? 'bg-[#0f1f3d] text-white border-[#0f1f3d]'
+                    ? 'bg-[#09090b] text-white border-[#09090b]'
                     : 'bg-white text-slate-600 border-slate-200'
                 }`}
               >
@@ -248,7 +248,7 @@ export function AdminInventoryPage() {
                   label: 'Product',
                   render: (t) => (
                     <div>
-                      <p className="font-semibold text-[#0f1f3d] text-xs sm:text-sm">{t.productName}</p>
+                      <p className="font-semibold text-[#09090b] text-xs sm:text-sm">{t.productName}</p>
                       <p className="text-[11px] font-mono text-slate-400">{t.sku}</p>
                     </div>
                   ),
@@ -304,9 +304,9 @@ export function AdminInventoryPage() {
         <form onSubmit={handleAdjustSubmit} className="space-y-4">
           <div className="rounded-lg bg-slate-50 border border-slate-200 p-3 flex items-center justify-between text-sm">
             <span className="text-slate-600 flex items-center gap-1.5">
-              <PackageCheck className="w-4 h-4 text-[#1e3a8a]" /> Current Available Stock
+              <PackageCheck className="w-4 h-4 text-[#18181b]" /> Current Available Stock
             </span>
-            <span className="font-extrabold text-[#0f1f3d]">{adjustTarget?.stock} units</span>
+            <span className="font-extrabold text-[#09090b]">{adjustTarget?.stock} units</span>
           </div>
 
           <div>
@@ -358,7 +358,7 @@ export function AdminInventoryPage() {
             <button
               type="submit"
               disabled={adjusting}
-              className="px-4 py-2 rounded-lg bg-[#1e3a8a] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
+              className="px-4 py-2 rounded-lg bg-[#18181b] text-white text-sm font-semibold cursor-pointer disabled:opacity-60"
             >
               {adjusting ? 'Updating...' : 'Apply Adjustment'}
             </button>
