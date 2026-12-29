@@ -76,6 +76,8 @@ router.get('/payment-config', (_req, res) => {
   return res.json({
     mode: getPaymentProviderMode(),
     razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
+    merchantUpiId: (process.env.MERCHANT_UPI_ID || '').trim(),
+    merchantName: (process.env.MERCHANT_NAME || 'CommerceCore India').trim(),
     supportedMethods: ['UPI', 'Card', 'NetBanking', 'COD'],
   });
 });
@@ -354,8 +356,13 @@ router.post(
       deducted = await reserveStockForItems(orderItems);
 
       const isCOD = paymentMethod === 'COD';
-      const initialOrderStatus = isCOD ? 'Pending' : 'Confirmed';
-      const paymentStatus = isCOD ? 'Pending' : 'Completed';
+      const isDirectUpiPending = paymentMethod === 'UPI' && getPaymentProviderMode() === 'direct-upi';
+      const cleanUtr = String(paymentDetails.utrNumber || '').trim().replace(/[^a-zA-Z0-9]/g, '').slice(0, 24);
+      if (isDirectUpiPending && cleanUtr.length < 8) {
+        return res.status(400).json({ message: 'Please enter the UPI Transaction / UTR Reference Number after paying.' });
+      }
+      const initialOrderStatus = isCOD || isDirectUpiPending ? 'Pending' : 'Confirmed';
+      const paymentStatus = isCOD || isDirectUpiPending ? 'Pending' : 'Completed';
       const orderNumber = generateOrderNumber();
 
       const order = new Order({
@@ -388,7 +395,7 @@ router.post(
             updatedBy: req.user._id,
             timestamp: new Date(),
           },
-          ...(isCOD
+          ...(isCOD || isDirectUpiPending
             ? []
             : [
                 {
@@ -405,14 +412,14 @@ router.post(
       const payment = new Payment({
         order: order._id,
         user: req.user._id,
-        transactionId: generateTransactionId(),
+        transactionId: isDirectUpiPending && cleanUtr ? `UTR-${cleanUtr}` : generateTransactionId(),
         method: paymentMethod,
         amount: totalAmount,
         currency: 'INR',
         status: paymentStatus,
         cardLast4,
         upiId,
-        paidAt: isCOD ? null : new Date(),
+        paidAt: isCOD || isDirectUpiPending ? null : new Date(),
       });
 
       await payment.save();

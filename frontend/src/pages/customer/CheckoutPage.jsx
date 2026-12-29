@@ -74,7 +74,10 @@ export function CheckoutPage() {
   const [customCity, setCustomCity] = useState('');
 
   const [paymentMethod, setPaymentMethod] = useState('UPI');
-  const [paymentConfig, setPaymentConfig] = useState({ mode: 'simulation', razorpayKeyId: '' });
+  const [paymentConfig, setPaymentConfig] = useState({ mode: 'simulation', razorpayKeyId: '', merchantUpiId: '', merchantName: 'CommerceCore India' });
+  const [utrNumber, setUtrNumber] = useState('');
+  const [upiModalOpen, setUpiModalOpen] = useState(false);
+  const [pendingFinalCity, setPendingFinalCity] = useState('');
 
   useEffect(() => {
     apiFetch('/orders/payment-config')
@@ -164,6 +167,53 @@ export function CheckoutPage() {
     );
   }
 
+  const finalizeOrder = async (finalCity, extraPayment = {}) => {
+    setSubmitting(true);
+    try {
+      const res = await apiFetch('/orders', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': idempotencyKey },
+        body: JSON.stringify({
+          idempotencyKey,
+          shippingAddress: {
+            ...shipping,
+            city: finalCity,
+            country: 'India',
+          },
+          paymentMethod,
+          paymentDetails: {
+            cardNumber: paymentMethod === 'Card' ? cardNumber.replace(/\D/g, '') : '',
+            cardExpiry: paymentMethod === 'Card' ? cardExpiry : '',
+            cardCvv: paymentMethod === 'Card' ? cardCvv : '',
+            cardHolder: paymentMethod === 'Card' ? cardHolder : '',
+            upiId: paymentMethod === 'UPI' ? upiId.trim() : '',
+            upiApp: paymentMethod === 'UPI' ? selectedUpiApp : '',
+            bankName: paymentMethod === 'NetBanking' ? selectedBank : '',
+            utrNumber: paymentMethod === 'UPI' ? utrNumber.trim() : '',
+            ...extraPayment,
+          },
+          notes,
+          simulateFailure,
+        }),
+      });
+      await fetchCart();
+      setUpiModalOpen(false);
+      toast.success(res.message);
+      navigate(`/track/${res.order.orderNumber}`, { replace: true });
+    } catch (err) {
+      setUpiModalOpen(false);
+      if (err.status === 401) {
+        toast.info('Your session expired. Please sign in again.');
+        navigate('/login', { state: { from: '/checkout' } });
+      } else {
+        setError(err.message || 'Unable to place order.');
+        toast.error(err.message || 'Checkout failed.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -197,9 +247,21 @@ export function CheckoutPage() {
 
     // Payment method-specific validation
     if (paymentMethod === 'UPI') {
-      const cleanUpi = upiId.trim();
-      if (!/^[a-zA-Z0-9._-]{2,}@[a-zA-Z]{2,}$/.test(cleanUpi)) {
-        setError('Please enter a valid UPI ID (e.g. name@okaxis, name@ybl, name@paytm).');
+      if (paymentConfig.mode === 'direct-upi') {
+        const cleanUtr = utrNumber.trim().replace(/[^a-zA-Z0-9]/g, '');
+        if (cleanUtr.length < 8) {
+          setError('After completing payment in your UPI app, enter the 12-digit UTR / Transaction Reference Number.');
+          return;
+        }
+      } else if (paymentConfig.mode !== 'razorpay') {
+        const cleanUpi = upiId.trim();
+        if (!/^[a-zA-Z0-9._-]{2,}@[a-zA-Z]{2,}$/.test(cleanUpi)) {
+          setError('Please enter a valid UPI ID (e.g. name@okaxis, name@ybl, name@paytm).');
+          return;
+        }
+        // Open interactive UPI approval modal in test mode
+        setPendingFinalCity(finalCity);
+        setUpiModalOpen(true);
         return;
       }
     } else if (paymentMethod === 'Card') {
@@ -272,33 +334,7 @@ export function CheckoutPage() {
         return;
       }
 
-      const res = await apiFetch('/orders', {
-        method: 'POST',
-        headers: { 'Idempotency-Key': idempotencyKey },
-        body: JSON.stringify({
-          idempotencyKey,
-          shippingAddress: {
-            ...shipping,
-            city: finalCity,
-            country: 'India',
-          },
-          paymentMethod,
-          paymentDetails: {
-            cardNumber: paymentMethod === 'Card' ? cardNumber.replace(/\D/g, '') : '',
-            cardExpiry: paymentMethod === 'Card' ? cardExpiry : '',
-            cardCvv: paymentMethod === 'Card' ? cardCvv : '',
-            cardHolder: paymentMethod === 'Card' ? cardHolder : '',
-            upiId: paymentMethod === 'UPI' ? upiId.trim() : '',
-            upiApp: paymentMethod === 'UPI' ? selectedUpiApp : '',
-            bankName: paymentMethod === 'NetBanking' ? selectedBank : '',
-          },
-          notes,
-          simulateFailure,
-        }),
-      });
-      await fetchCart();
-      toast.success(res.message);
-      navigate(`/track/${res.order.orderNumber}`, { replace: true });
+      await finalizeOrder(finalCity);
     } catch (err) {
       if (err.status === 401) {
         toast.info('Your session expired. Please sign in again.');
@@ -307,7 +343,6 @@ export function CheckoutPage() {
         setError(err.message || 'Unable to place order.');
         toast.error(err.message || 'Checkout failed.');
       }
-    } finally {
       setSubmitting(false);
     }
   };
@@ -511,50 +546,94 @@ export function CheckoutPage() {
 
             {paymentMethod === 'UPI' && (
               <div className="p-4 rounded-xl bg-zinc-50 border border-zinc-200 space-y-3">
-                <div className="flex flex-wrap gap-2">
-                  {UPI_APPS.map((app) => (
-                    <button
-                      key={app.id}
-                      type="button"
-                      onClick={() => handleUpiAppSelect(app)}
-                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
-                        selectedUpiApp === app.id
-                          ? 'bg-zinc-950 text-white border-zinc-950'
-                          : 'bg-white text-zinc-700 border-zinc-200 hover:border-zinc-400'
-                      }`}
-                    >
-                      {app.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div>
-                  <label htmlFor="upi-id" className="block text-xs font-semibold text-zinc-700 mb-1">UPI ID</label>
-                  <div className="flex gap-2">
-                    <input
-                      id="upi-id"
-                      value={upiId}
-                      onChange={(e) => {
-                        setUpiId(e.target.value);
-                        setUpiVerified(false);
-                      }}
-                      placeholder="yourname@okaxis"
-                      className="cc-input flex-1 font-mono"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleVerifyUpi}
-                      className="px-4 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-100 text-xs font-semibold text-zinc-900 cursor-pointer shrink-0"
-                    >
-                      Verify
-                    </button>
+                {paymentConfig.mode === 'direct-upi' && paymentConfig.merchantUpiId ? (
+                  <div className="space-y-3">
+                    <div className="rounded-xl bg-white border border-zinc-200 p-3.5 text-xs space-y-1.5">
+                      <p className="font-semibold text-zinc-950">Pay directly via any UPI App</p>
+                      <p className="text-zinc-600">
+                        Merchant UPI ID: <code className="font-mono font-bold text-zinc-950">{paymentConfig.merchantUpiId}</code>
+                      </p>
+                      <p className="text-zinc-600">
+                        Amount: <strong className="text-zinc-950">{formatCurrency(cart.totalAmount)}</strong>
+                      </p>
+                      <a
+                        href={`upi://pay?${new URLSearchParams({
+                          pa: paymentConfig.merchantUpiId,
+                          pn: paymentConfig.merchantName || 'CommerceCore India',
+                          am: Number(cart.totalAmount || 0).toFixed(2),
+                          cu: 'INR',
+                          tn: 'CommerceCore Order',
+                        }).toString()}`}
+                        className="inline-flex items-center gap-2 mt-2 px-4 py-2 rounded-xl bg-zinc-950 text-white font-semibold hover:bg-zinc-800 transition"
+                      >
+                        <Smartphone className="w-4 h-4" />
+                        Open GPay / PhonePe / Paytm
+                      </a>
+                    </div>
+                    <div>
+                      <label htmlFor="upi-utr" className="block text-xs font-semibold text-zinc-700 mb-1">
+                        Enter UPI UTR / Transaction Reference ID *
+                      </label>
+                      <input
+                        id="upi-utr"
+                        value={utrNumber}
+                        onChange={(e) => setUtrNumber(e.target.value)}
+                        placeholder="e.g. 436512897654"
+                        className="cc-input font-mono"
+                      />
+                      <p className="text-[11px] text-zinc-500 mt-1">
+                        Order stays <strong>Pending</strong> until admin verifies the UPI reference against bank settlement.
+                      </p>
+                    </div>
                   </div>
-                  {upiVerified && (
-                    <p className="text-xs text-emerald-700 font-medium mt-1.5 flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5" /> UPI ID format verified (Test Mode)
-                    </p>
-                  )}
-                </div>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap gap-2">
+                      {UPI_APPS.map((app) => (
+                        <button
+                          key={app.id}
+                          type="button"
+                          onClick={() => handleUpiAppSelect(app)}
+                          className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer ${
+                            selectedUpiApp === app.id
+                              ? 'bg-zinc-950 text-white border-zinc-950'
+                              : 'bg-white text-zinc-700 border-zinc-200 hover:border-zinc-400'
+                          }`}
+                        >
+                          {app.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div>
+                      <label htmlFor="upi-id" className="block text-xs font-semibold text-zinc-700 mb-1">UPI ID</label>
+                      <div className="flex gap-2">
+                        <input
+                          id="upi-id"
+                          value={upiId}
+                          onChange={(e) => {
+                            setUpiId(e.target.value);
+                            setUpiVerified(false);
+                          }}
+                          placeholder="yourname@okaxis"
+                          className="cc-input flex-1 font-mono"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleVerifyUpi}
+                          className="px-4 py-2 rounded-xl border border-zinc-300 bg-white hover:bg-zinc-100 text-xs font-semibold text-zinc-900 cursor-pointer shrink-0"
+                        >
+                          Verify
+                        </button>
+                      </div>
+                      {upiVerified && (
+                        <p className="text-xs text-emerald-700 font-medium mt-1.5 flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> UPI ID format verified (Test Mode)
+                        </p>
+                      )}
+                    </div>
+                  </>
+                )}
               </div>
             )}
 
@@ -694,6 +773,68 @@ export function CheckoutPage() {
           </p>
         </aside>
       </form>
+
+      {/* Interactive UPI Payment Approval Modal (Test Mode) */}
+      {upiModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="UPI Payment Request"
+          className="fixed inset-0 z-50 bg-zinc-950/45 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-2xl border border-zinc-200 shadow-2xl max-w-sm w-full p-6 space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-zinc-950 text-white flex items-center justify-center">
+                <Smartphone className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-zinc-950">UPI Collect Request</h2>
+                <p className="text-xs text-zinc-500">
+                  {UPI_APPS.find((a) => a.id === selectedUpiApp)?.label || 'UPI App'} &bull; Test Mode
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-zinc-50 border border-zinc-200 p-4 space-y-1.5 text-xs">
+              <div className="flex justify-between">
+                <span className="text-zinc-500">Merchant</span>
+                <span className="font-semibold text-zinc-950">CommerceCore India</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-zinc-500">UPI ID</span>
+                <span className="font-mono font-semibold text-zinc-950">{upiId}</span>
+              </div>
+              <div className="flex justify-between pt-2 border-t border-zinc-200 text-sm font-bold text-zinc-950">
+                <span>Amount</span>
+                <span>{formatCurrency(cart.totalAmount)}</span>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-zinc-500 leading-relaxed">
+              No real money will be charged in Test Mode. Add <code className="font-mono">MERCHANT_UPI_ID</code> (direct UPI app link) or <code className="font-mono">RAZORPAY_KEY_ID</code> to accept live payments.
+            </p>
+
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setUpiModalOpen(false)}
+                className="flex-1 py-2.5 rounded-xl border border-zinc-200 hover:bg-zinc-50 text-xs font-semibold text-zinc-700 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => finalizeOrder(pendingFinalCity)}
+                className="flex-1 py-2.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 text-white text-xs font-semibold cursor-pointer disabled:opacity-60"
+              >
+                {submitting ? 'Confirming...' : 'Approve UPI Payment'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

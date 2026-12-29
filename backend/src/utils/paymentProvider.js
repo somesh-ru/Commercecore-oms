@@ -4,7 +4,19 @@ function getPaymentProviderMode() {
   if (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {
     return 'razorpay';
   }
+  if ((process.env.MERCHANT_UPI_ID || '').trim().includes('@')) {
+    return 'direct-upi';
+  }
   return 'simulation';
+}
+
+function buildDirectUpiLink({ amountInINR, note = 'CommerceCore Order' }) {
+  const pa = (process.env.MERCHANT_UPI_ID || '').trim();
+  if (!pa || !pa.includes('@')) return '';
+  const pn = (process.env.MERCHANT_NAME || 'CommerceCore India').trim();
+  const am = Number(amountInINR || 0).toFixed(2);
+  const params = new URLSearchParams({ pa, pn, am, cu: 'INR', tn: note });
+  return `upi://pay?${params.toString()}`;
 }
 
 /**
@@ -92,6 +104,7 @@ function sanitizePaymentDetails(paymentMethod, paymentDetails = {}) {
 
 module.exports = {
   getPaymentProviderMode,
+  buildDirectUpiLink,
   createRazorpayOrder,
   verifyRazorpayWebhookSignature,
   verifyRazorpayPaymentSignature,

@@ -735,13 +735,24 @@ function createServerlessDemoApp() {
     res.json({ message: 'Cart cleared.', cart: getPopulatedCart(req.user._id, []) });
   });
 
-  // Payment config (Razorpay / Simulation)
+  // Payment config (Razorpay / Direct UPI / Simulation)
   app.get('/api/orders/payment-config', (_req, res) => {
     res.json({
       mode: getPaymentProviderMode(),
       razorpayKeyId: process.env.RAZORPAY_KEY_ID || '',
+      merchantUpiId: (process.env.MERCHANT_UPI_ID || '').trim(),
+      merchantName: (process.env.MERCHANT_NAME || 'CommerceCore India').trim(),
       supportedMethods: ['UPI', 'Card', 'NetBanking', 'COD'],
     });
+  });
+
+  app.post('/api/orders/razorpay/create', auth, (_req, res) => {
+    if (getPaymentProviderMode() !== 'razorpay') {
+      return res.status(400).json({
+        message: 'Razorpay is not configured yet. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Vercel Environment Variables.',
+      });
+    }
+    return res.status(400).json({ message: 'Connect MONGODB_URI in Vercel to finalize live Razorpay orders.' });
   });
 
   // Orders
@@ -792,6 +803,11 @@ function createServerlessDemoApp() {
     const tax = Number((subtotal * GST_RATE).toFixed(2));
     const totalAmount = Number((subtotal + shippingCost + tax).toFixed(2));
     const isCOD = paymentMethod === 'COD';
+    const isDirectUpiPending = paymentMethod === 'UPI' && getPaymentProviderMode() === 'direct-upi';
+    const cleanUtr = String(paymentDetails.utrNumber || '').trim().replace(/[^a-zA-Z0-9]/g, '').slice(0, 24);
+    if (isDirectUpiPending && cleanUtr.length < 8) {
+      return res.status(400).json({ message: 'Please enter the UPI Transaction / UTR Reference Number after paying.' });
+    }
     const orderNumber = `ORD-${new Date().getFullYear()}-${crypto.randomInt(2000, 9999)}`;
     const nowIso = new Date().toISOString();
     const orderId = oid();
@@ -809,14 +825,14 @@ function createServerlessDemoApp() {
       _id: oid(),
       order: orderId,
       user: req.user._id,
-      transactionId: `TXN-${Date.now().toString().slice(-8)}`,
+      transactionId: isDirectUpiPending && cleanUtr ? `UTR-${cleanUtr}` : `TXN-${Date.now().toString().slice(-8)}`,
       method: paymentMethod,
       amount: totalAmount,
       currency: 'INR',
-      status: isCOD ? 'Pending' : 'Completed',
+      status: isCOD || isDirectUpiPending ? 'Pending' : 'Completed',
       cardLast4,
       upiId,
-      paidAt: isCOD ? null : nowIso,
+      paidAt: isCOD || isDirectUpiPending ? null : nowIso,
     };
 
     const order = {
@@ -830,8 +846,8 @@ function createServerlessDemoApp() {
       tax,
       shippingCost,
       totalAmount,
-      status: isCOD ? 'Pending' : 'Confirmed',
-      paymentStatus: isCOD ? 'Pending' : 'Completed',
+      status: isCOD || isDirectUpiPending ? 'Pending' : 'Confirmed',
+      paymentStatus: isCOD || isDirectUpiPending ? 'Pending' : 'Completed',
       payment,
       shippingAddress: { ...shippingAddress, country: shippingAddress.country || 'India' },
       trackingNumber: '',
@@ -839,7 +855,7 @@ function createServerlessDemoApp() {
       stockRestored: false,
       statusHistory: [
         { status: 'Pending', note: 'Order created from customer checkout.', updatedBy: { name: req.user.name, role: 'customer' }, timestamp: nowIso },
-        ...(isCOD ? [] : [{ status: 'Confirmed', note: `Payment confirmed via ${paymentMethod}. Inventory automatically deducted.`, updatedBy: { name: req.user.name, role: 'customer' }, timestamp: nowIso }]),
+        ...(isCOD || isDirectUpiPending ? [] : [{ status: 'Confirmed', note: `Payment confirmed via ${paymentMethod}. Inventory automatically deducted.`, updatedBy: { name: req.user.name, role: 'customer' }, timestamp: nowIso }]),
       ],
       createdAt: nowIso,
       updatedAt: nowIso,
